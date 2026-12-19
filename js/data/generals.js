@@ -1,6 +1,7 @@
 // Real generals. Attack and defense ratings (1 to 5) are the game's judgment, not history's verdict.
 // from: the first season they can lead an army (0 = spring 1861; see seasonName in engine/state.js).
-// fate: a real death. If the general fights a battle in that season, the same thing happens in the game.
+// fate: a real death in battle. If the general fights a battle in that season, the same thing happens in the game.
+// gone: a real death away from battle (illness, murder). It happens at the start of that season whatever he is doing.
 
 export const GENERALS = {
   // Union
@@ -16,7 +17,7 @@ export const GENERALS = {
   burnside: { name: 'Ambrose Burnside', side: 'USA', atk: 1, def: 2, from: 3 },
   butler: { name: 'Benjamin Butler', side: 'USA', atk: 1, def: 1, from: 3, trait: 'political', note: 'A powerful Massachusetts Democrat. Lincoln needed war Democrats like him on his side.' },
   banks: { name: 'Nathaniel P. Banks', side: 'USA', atk: 1, def: 2, from: 3, trait: 'political', note: 'A former Speaker of the House and governor of Massachusetts.' },
-  buford: { name: 'John Buford', side: 'USA', atk: 3, def: 3, from: 4, trait: 'cavalry', note: 'Cavalry commander who held the high ground at Gettysburg on the first day. His army sees one region farther.' },
+  buford: { name: 'John Buford', side: 'USA', atk: 3, def: 3, from: 4, trait: 'cavalry', note: 'Cavalry commander who held the high ground at Gettysburg on the first day. His army sees one region farther.', gone: { turn: 11, text: 'John Buford died of typhoid fever on December 16, 1863.' } },
   pope: { name: 'John Pope', side: 'USA', atk: 2, def: 2, from: 4 },
   rosecrans: { name: 'William Rosecrans', side: 'USA', atk: 3, def: 3, from: 4 },
   hooker: { name: 'Joseph Hooker', side: 'USA', atk: 2, def: 3, from: 6 },
@@ -26,7 +27,7 @@ export const GENERALS = {
   beauregard: { name: 'P. G. T. Beauregard', side: 'CSA', atk: 3, def: 3, from: 0 },
   jejohnston: { name: 'Joseph E. Johnston', side: 'CSA', atk: 2, def: 5, from: 0 },
   magruder: { name: 'John B. Magruder', side: 'CSA', atk: 2, def: 3, from: 0 },
-  polk: { name: 'Leonidas Polk', side: 'CSA', atk: 1, def: 2, from: 0, trait: 'political', note: 'An Episcopal bishop and Jefferson Davis\'s old West Point friend.' },
+  polk: { name: 'Leonidas Polk', side: 'CSA', atk: 1, def: 2, from: 0, trait: 'political', note: 'An Episcopal bishop and Jefferson Davis\'s old West Point friend.', fate: { turn: 13, text: 'Leonidas Polk was killed by a Union cannon shot on Pine Mountain, Georgia, on June 14, 1864.' } },
   mcculloch: { name: 'Ben McCulloch', side: 'CSA', atk: 2, def: 2, from: 0, fate: { turn: 4, text: 'Ben McCulloch was shot dead scouting the lines at Pea Ridge, March 1862.' } },
   price: { name: 'Sterling Price', side: 'CSA', atk: 2, def: 2, from: 0, trait: 'political', note: 'A former governor of Missouri, popular with Missourians.' },
   stuart: { name: 'J. E. B. Stuart', side: 'CSA', atk: 3, def: 2, from: 1, trait: 'cavalry', note: 'Lee\'s cavalry chief, famous for riding around the Union army. His army sees one region farther.', fate: { turn: 12, text: 'J. E. B. Stuart was mortally wounded at Yellow Tavern on May 11, 1864.' } },
@@ -34,7 +35,7 @@ export const GENERALS = {
   asjohnston: { name: 'Albert Sidney Johnston', side: 'CSA', atk: 3, def: 3, from: 2, fate: { turn: 4, text: 'Albert Sidney Johnston bled to death at Shiloh on April 6, 1862: the highest-ranking officer killed on either side.' } },
   longstreet: { name: 'James Longstreet', side: 'CSA', atk: 3, def: 5, from: 2 },
   bragg: { name: 'Braxton Bragg', side: 'CSA', atk: 2, def: 3, from: 3 },
-  vandorn: { name: 'Earl Van Dorn', side: 'CSA', atk: 2, def: 1, from: 3 },
+  vandorn: { name: 'Earl Van Dorn', side: 'CSA', atk: 2, def: 1, from: 3, gone: { turn: 8, text: 'Earl Van Dorn was shot dead at his headquarters in Tennessee on May 7, 1863, by a man who accused him of an affair with his wife.' } },
   pemberton: { name: 'John C. Pemberton', side: 'CSA', atk: 1, def: 3, from: 4 },
   kirbysmith: { name: 'Edmund Kirby Smith', side: 'CSA', atk: 2, def: 3, from: 4 },
   lee: { name: 'Robert E. Lee', side: 'CSA', atk: 5, def: 5, from: 5, note: 'Took command near Richmond on June 1, 1862, and held off much larger armies for almost three years.' },

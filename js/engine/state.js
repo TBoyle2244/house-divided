@@ -1,5 +1,6 @@
 import { REGIONS, KEYS } from '../data/regions.js';
 import { GENERALS, START_ARMIES } from '../data/generals.js';
+import { SCENARIOS } from '../data/scenarios.js';
 import { RULES } from './rules.js';
 
 export const SIDES = ['USA', 'CSA'];
@@ -14,7 +15,7 @@ export function seasonName(turn) {
 }
 export const isWinter = turn => turn % 4 === 3;
 
-export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now(), fog = true } = {}) {
+export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now(), fog = true, start = 1861 } = {}) {
   const S = RULES.start;
   const state = {
     v: 1, side, difficulty, fog, turn: 0, rng: seed >>> 0, nextId: 1,
@@ -26,10 +27,37 @@ export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now()
     blockade: S.blockade, recognition: S.recognition, recognized: false,
     flags: {}, lastWin: { USA: -9, CSA: -9 },
     log: [], reports: [], pending: [], over: null, history: [], moves: [], enemyMoves: [],
+    start: 1861, startHeld: [], taken: { USA: {}, CSA: {} },
+    stats: { battles: { USA: 0, CSA: 0 }, won: { USA: 0, CSA: 0 }, lost: { USA: 0, CSA: 0 }, maxBlockade: S.blockade },
   };
   for (const id of Object.keys(REGIONS)) { state.owner[id] = REGIONS[id].owner; state.garrison[id] = baseGarrison(id); }
   for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = newGen(g);
-  for (const a of START_ARMIES) addArmy(state, a.side, a.name, a.region, a.men, a.gen);
+  const sc = SCENARIOS[start];
+  if (!sc || !sc.turn) { for (const a of START_ARMIES) addArmy(state, a.side, a.name, a.region, a.men, a.gen); return state; }
+  return applyScenario(state, +start, sc);
+}
+
+// A later start: put the map, armies and generals where they really stood.
+function applyScenario(state, start, sc) {
+  state.start = start;
+  state.turn = sc.turn;
+  for (const s of SIDES) Object.assign(state.sides[s], sc.sides[s]);
+  state.blockade = sc.blockade; state.recognition = sc.recognition;
+  state.stats.maxBlockade = sc.blockade;
+  Object.assign(state.flags, sc.flags);
+  for (const id of sc.union) {
+    state.owner[id] = 'USA';
+    state.garrison[id] = REGIONS[id].key ? RULES.occupy.key : RULES.occupy.normal;
+  }
+  state.startHeld = [...sc.union];
+  for (const [id, g] of Object.entries(GENERALS)) {
+    const dead = (g.fate && g.fate.turn < sc.turn) || (g.gone && g.gone.turn < sc.turn);
+    if (dead) state.gens[id].status = 'dead';
+    else if ((sc.retired || []).includes(id)) state.gens[id].status = 'retired';
+    else if (g.from < sc.turn) state.gens[id].status = 'pool';
+  }
+  for (const a of sc.armies) addArmy(state, a.side, a.name, a.region, a.men, a.gen);
+  state.lastWin = { USA: sc.turn - 1, CSA: sc.turn - 1 };
   return state;
 }
 

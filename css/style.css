@@ -145,3 +145,11 @@ select { font: inherit; font-size: 15px; max-width: 100%; padding: 6px; border-r
 @media (prefers-reduced-motion: reduce) { .field *, .map .arrow.replay { animation: none !important; opacity: 1; } .field i.lost { opacity: .12; } }
 .map .fog { fill: url(#hatch); pointer-events: none; }
 .tag.pol { background: #efe1b8; } .tag.cav { background: #d9e3f5; }
+/* You vs. history and achievements */
+table.score { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+table.score th, table.score td { text-align: left; padding: 4px 3px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.score tr.good td:nth-child(2) { color: var(--green); font-weight: 600; }
+table.score tr.bad td:nth-child(2) { color: var(--red); font-weight: 600; }
+.ach { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); opacity: .6; }
+.ach.got { opacity: 1; } .ach.new { background: #f6ecc9; }
+.ach .medal { font-size: 20px; color: var(--gold); line-height: 1; }

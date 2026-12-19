@@ -9,7 +9,7 @@ const S = (id, title, intro, items = []) => ({ id, title, intro, items });
 const I = (name, what, helps = '', hurts = '') => ({ name, what, helps, hurts });
 
 export const GUIDE = [
-  S('goal', 'The goal', 'You lead the Union or the Confederacy from Fort Sumter (April 1861) to spring 1865, one season per turn.', [
+  S('goal', 'The goal', 'You lead the Union or the Confederacy from Fort Sumter (April 1861), or a later start, to spring 1865, one season per turn.', [
     I('Union wins', `Break the Confederacy's will to fight (it reaches 0), or by the end of spring 1865 hold Richmond or at least ${RULES.keysToWin} of the 7 key objectives.`),
     I('Confederacy wins', `Break the Union's will (it reaches 0), or keep Northern will under ${RULES.election.need} at the November 1864 election so Lincoln loses to a peace candidate, or still be standing in spring 1865 with the Union short of its objectives.`),
     I('Key objectives', 'The seven are Richmond, Nashville, Chattanooga, Atlanta, Vicksburg, New Orleans and Charleston. They have a dashed gold ring on the map. Capitals (Washington and Richmond) also have a star.'),
@@ -69,9 +69,20 @@ export const GUIDE = [
   S('history', 'Real history in the game', 'Real people and events, with any invented outcome labeled "What-if".', [
     I('Events', 'Real events happen in the season they did: Fort Sumter, the Anaconda Plan, Polk invading Kentucky, greenbacks, the ironclads, the draft riots, the Gettysburg Address, Fort Pillow, the Thirteenth Amendment and more.'),
     I('Decisions', 'Some events stop and ask you to decide, as the real leaders had to. Union: contrabands at Fort Monroe, Frémont freeing Missouri\'s slaves, the Trent Affair, prisoner exchanges, the Niagara Falls peace talks. Confederacy: King Cotton, the Impressment Act, the Hampton Roads peace conference. The first choice is always what really happened; the others are labeled What-if.', 'Each choice trades one thing for another: money, men, will or Europe.', 'There is no free option.'),
-    I('Generals\' fates', 'A general who fights a battle in the season he really died meets the same fate: Lyon at Wilson\'s Creek (summer 1861), A. S. Johnston at Shiloh and McCulloch at Pea Ridge (spring 1862), Stonewall Jackson at Chancellorsville (spring 1863), J. E. B. Stuart at Yellow Tavern (spring 1864). Keep them out of battle that season and they live.'),
+    I('Generals\' fates', 'A general who fights a battle in the season he really died meets the same fate: Lyon at Wilson\'s Creek (summer 1861), A. S. Johnston at Shiloh and McCulloch at Pea Ridge (spring 1862), Stonewall Jackson at Chancellorsville (spring 1863), J. E. B. Stuart at Yellow Tavern (spring 1864), Leonidas Polk at Pine Mountain (summer 1864). Keep them out of battle that season and they live. Two deaths away from battle happen whatever you do: Earl Van Dorn was murdered (spring 1863) and John Buford died of typhoid (winter 1863–64).'),
     I('Battle names', 'Each battle is named after the real one fought in that region: Bull Run, Antietam, Shiloh, Gettysburg, Chickamauga and more.'),
     I('Ratings', 'Generals\' ratings and region values are the game\'s judgment, not settled history.'),
+  ]),
+  S('starts', 'Later starts', 'On the start screen, pick the year to begin. Each later start puts the map, the armies and the generals where they really stood that spring.', [
+    I('1861', 'The whole war, from Fort Sumter.', 'The most time to build your plan.', 'The longest game.'),
+    I('1862', 'Spring 1862. The Union already holds Missouri, Kentucky and Nashville, and its gunboats are on the rivers. Grant and Buell are in Tennessee, McClellan is near Washington. Lee is not yet in command.', 'A fast start in the West.', ''),
+    I('1863', 'Spring 1863. The Union holds New Orleans, Memphis and Corinth. Grant is near Vicksburg, Lee and Jackson face Hooker at Fredericksburg. Emancipation and Confederate conscription are already in force. McClellan, Pope and Buell have been removed and can\'t be picked.', 'The year of Vicksburg and Gettysburg.', 'Both sides start more tired.'),
+    I('1864', 'Spring 1864. Vicksburg and Chattanooga have fallen. Grant leads the Army of the Potomac against Lee, Sherman and Thomas aim at Atlanta. Lincoln faces the November election.', 'The shortest game: five seasons.', 'As the Confederacy you start far behind, as it really was.'),
+    I('Army sizes', 'Armies in later starts are about two-thirds of their real size, like every army in the game. Money, recruits and will are the game\'s judgment of how things stood.'),
+  ]),
+  S('score', 'You vs. history', 'At the end of the war, and any time from the Diary tab, a scorecard compares your war with the real one.', [
+    I('Scorecard', 'For each key objective: when the Union took it in your war, and when it really fell (Nashville in February 1862, New Orleans in April 1862, Vicksburg on July 4, 1863, Chattanooga in September 1863, Atlanta on September 2, 1864, Charleston in February 1865, Richmond on April 3, 1865). Green means better for your side than history, red means worse.', 'Shows how your plan compares with Grant\'s, Lee\'s and Sherman\'s.', ''),
+    I('Achievements', 'Earned when a war ends and kept on this phone, like Ahead of Grant (Vicksburg before summer 1863), Atlanta is ours, Richmond stands and Carry the war north. See them all from the start screen.', 'Gives you new goals for replays.', ''),
   ]),
   S('difficulty', 'Difficulty', '', Object.values(DIFFICULTY).map(d => I(d.label, d.note))),
 ];
@@ -85,6 +96,7 @@ export const FAQ = [
   ['Where did the enemy armies go?', 'With fog of war on, you only see enemies near your armies and land. Hatched regions are out of sight.'],
   ['How do I play as the South and win?', 'Defend your key cities, dig in, win big battles in Virginia to raise Europe\'s interest, and wear Northern will down before the November 1864 election.'],
   ['How do I play as the North and win?', 'Build the blockade, use the river gunboats, take the Mississippi (Memphis, Vicksburg, New Orleans), and keep winning so Northern will stays high for the 1864 election.'],
+  ['Can I start later in the war?', 'Yes. On the start screen, pick 1862, 1863 or 1864 under "Start in". See "Later starts".'],
   ['Is my game saved?', 'Yes, after every move, on this phone\'s browser. Continue it from the start screen.'],
 ];
 

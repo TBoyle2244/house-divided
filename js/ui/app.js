@@ -12,6 +12,8 @@ import { serialize, deserialize } from '../engine/save.js';
 import { mapSVG, shortName } from './map.js';
 import { guideHTML } from './guide.js';
 import { VERSION } from '../version.js';
+import { SCENARIOS } from '../data/scenarios.js';
+import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
 
 const KEY = 'house-divided-save';
 const $ = sel => document.querySelector(sel);
@@ -21,10 +23,24 @@ const money = n => `$${Math.round(n)}M`;
 let game = null;
 const vis = () => (game.fog === false ? null : visibleSet(game, game.side));
 const seen = (a, V = vis()) => !V || a.side === game.side || V.has(a.region);
-const ui = { startFog: true, tab: 'map', region: null, armyId: null, startSide: 'USA', startDiff: 'normal', guideFrom: null, undo: [], showEnemy: false, replay: false };
+const ui = { startYear: 1861, startFog: true, tab: 'map', region: null, armyId: null, startSide: 'USA', startDiff: 'normal', guideFrom: null, undo: [], showEnemy: false, replay: false };
 
 function save() { if (game) try { localStorage.setItem(KEY, serialize(game)); } catch (e) { /* storage full or private mode */ } }
 function load() { try { const t = localStorage.getItem(KEY); return t ? deserialize(t) : null; } catch (e) { return null; } }
+const ACH_KEY = 'house-divided-achievements';
+function achieved() { try { return JSON.parse(localStorage.getItem(ACH_KEY)) || []; } catch (e) { return []; } }
+// Adds this war's achievements to the ones kept on this phone. Returns the ones that are new.
+function recordAchievements() {
+  const have = achieved(), now = earnedAchievements(game);
+  const fresh = now.filter(id => !have.includes(id));
+  if (fresh.length) try { localStorage.setItem(ACH_KEY, JSON.stringify([...have, ...fresh])); } catch (e) { /* private mode */ }
+  return { now, fresh };
+}
+function achievementsHTML(highlight = []) {
+  const have = achieved();
+  return ACHIEVEMENTS.map(a => `<div class="ach ${have.includes(a.id) ? 'got' : ''} ${highlight.includes(a.id) ? 'new' : ''}">
+    <span class="medal">${have.includes(a.id) ? '★' : '☆'}</span><div><b>${a.name}</b>${highlight.includes(a.id) ? ' <span class="tag">New</span>' : ''}<div class="muted">${a.text}</div></div></div>`).join('');
+}
 function toast(text) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = text;
   document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
@@ -49,8 +65,11 @@ function startScreen() {
     <p class="muted">${DIFFICULTY[ui.startDiff].note}</p>
     <div class="seg"><button class="${ui.startFog ? 'on' : ''}" data-act="pick-fog" data-fog="1">Fog of war on</button><button class="${ui.startFog ? '' : 'on'}" data-act="pick-fog" data-fog="0">Off</button></div>
     <p class="muted">${ui.startFog ? 'You only see enemy armies near your own armies and land.' : 'You see every enemy army.'}</p>
-    <button class="primary" data-act="new" style="width:100%;padding:14px">Begin: April 1861</button>
-    <p><button data-act="guide-open">How to play</button></p>
+    <h3>Start in</h3>
+    <div class="seg">${Object.keys(SCENARIOS).map(y => `<button class="${+ui.startYear === +y ? 'on' : ''}" data-act="pick-year" data-year="${y}">${y}</button>`).join('')}</div>
+    <p class="muted">${SCENARIOS[ui.startYear].blurb}</p>
+    <button class="primary" data-act="new" style="width:100%;padding:14px">Begin: ${SCENARIOS[ui.startYear].title}</button>
+    <p><button data-act="guide-open">How to play</button> <button data-act="achievements">Achievements ${achieved().length} of ${ACHIEVEMENTS.length}</button></p>
     <p class="muted">Version ${VERSION}</p>
   </div>`;
 }
@@ -193,7 +212,7 @@ function govTab() {
 }
 
 function logTab() {
-  return `<div class="pad"><h2>War diary</h2><div class="log">${game.log.map(l => `<div class="${l.kind}-l"><span class="muted">${seasonName(l.turn)}:</span> ${esc(l.text)}</div>`).join('')}</div>
+  return `<div class="pad"><div class="row"><h2 class="grow">War diary</h2><button class="small" data-act="score">You vs. history</button></div><div class="log">${game.log.map(l => `<div class="${l.kind}-l"><span class="muted">${seasonName(l.turn)}:</span> ${esc(l.text)}</div>`).join('')}</div>
     <p><button data-act="quit">Main menu</button></p></div>`;
 }
 
@@ -241,10 +260,22 @@ function showSeasonReport() {
   game.aiReports = [];
   save();
 }
+function scoreHTML() {
+  const sc = scorecard(game);
+  return `<h3>You vs. history</h3>
+    <table class="score"><tr><th>Objective</th><th>Your war</th><th>Real war</th></tr>
+    ${sc.rows.map(r => `<tr class="${r.even ? 'even' : r.good === true ? 'good' : r.good === false ? 'bad' : ''}"><td>${r.name}</td><td>${r.you}</td><td>${r.real}</td></tr>`).join('')}</table>
+    ${sc.lines.map(l => `<p>${l}</p>`).join('')}`;
+}
 function showGameOver() {
   const o = game.over, won = o.winner === game.side;
+  const { now, fresh } = recordAchievements();
+  const earned = ACHIEVEMENTS.filter(a => now.includes(a.id));
   modal(`<h2>${won ? 'Victory' : 'Defeat'}: ${SIDE_NAME[o.winner]} wins</h2><p>${esc(o.why)}</p>
     <p class="muted">${seasonName(o.turn)}. Union will ${Math.round(game.sides.USA.will)}, Confederate will ${Math.round(game.sides.CSA.will)}. Union held ${keysHeld(game, 'USA').length} of 7 key objectives.</p>
+    ${scoreHTML()}
+    <h3>Achievements this war</h3>
+    ${earned.length ? earned.map(a => `<div class="ach got ${fresh.includes(a.id) ? 'new' : ''}"><span class="medal">★</span><div><b>${a.name}</b>${fresh.includes(a.id) ? ' <span class="tag">New</span>' : ''}<div class="muted">${a.text}</div></div></div>`).join('') : '<p class="muted">None this time.</p>'}
     <div class="news"><b>What really happened</b><div>Lee surrendered to Grant at Appomattox Court House on April 9, 1865. About 620,000 soldiers died, and the Thirteenth Amendment ended slavery in the United States that December.</div></div>
     <div class="actions"><button data-act="close">Look at the map</button><button class="primary" data-act="quit">Main menu</button></div>`);
 }
@@ -316,8 +347,11 @@ function onClick(e) {
   switch (act) {
     case 'pick-side': ui.startSide = el.dataset.side; return render();
     case 'pick-diff': ui.startDiff = el.dataset.diff; return render();
+    case 'score': return modal(`${scoreHTML()}<p class="muted">Green: better for your side than history. Red: worse.</p><div class="actions"><button class="primary" data-act="close">Close</button></div>`);
+    case 'pick-year': ui.startYear = +el.dataset.year; return render();
+    case 'achievements': return modal(`<h2>Achievements</h2><p class="muted">Earned at the end of a war, kept on this phone. ${achieved().length} of ${ACHIEVEMENTS.length}.</p>${achievementsHTML()}<div class="actions"><button class="primary" data-act="close">Close</button></div>`);
     case 'pick-fog': ui.startFog = el.dataset.fog === '1'; return render();
-    case 'new': ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog }); ui.tab = 'map'; save(); render(); return showSeasonReport();
+    case 'new': ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog, start: ui.startYear }); ui.tab = 'map'; save(); render(); return showSeasonReport();
     case 'continue': ui.undo = []; game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
     case 'quit': closeModal(); game = null; return render();
     case 'tab': ui.tab = el.dataset.tab; ui.guideFrom = null; window.scrollTo(0, 0); return render();

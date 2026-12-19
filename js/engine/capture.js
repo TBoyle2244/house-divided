@@ -9,6 +9,7 @@ export function capture(state, region, side, armies = [], report = null) {
   if (prev === side) return;
   state.owner[region] = side;
   state.garrison[region] = 0;
+  if (state.taken && state.taken[side][region] === undefined) state.taken[side][region] = state.turn; // for the scorecard
   // Holding enemy ground takes men: the army leaves some behind as the new garrison.
   if (armies.length && REGIONS[region].owner !== side) {
     const want = REGIONS[region].key || REGIONS[region].capital ? RULES.occupy.key : RULES.occupy.normal;

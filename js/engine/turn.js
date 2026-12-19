@@ -52,6 +52,13 @@ export function beginTurn(state) {
       if (state.turn > 0) state.news.push({ title: `${g.name} is ready to command`, text: `${g.note || 'A new general'} Assign him from the Government tab.`, side: g.side });
     }
   }
+  // Real deaths away from the battlefield happen whatever the general is doing.
+  for (const [id, g] of Object.entries(GENERALS)) {
+    if (!g.gone || g.gone.turn !== state.turn || state.gens[id].status === 'dead') continue;
+    state.gens[id].status = 'dead';
+    for (const a of state.armies) if (a.gen === id) a.gen = null;
+    state.news.push({ title: `${g.name} is dead`, text: g.gone.text, side: g.side });
+  }
   for (const [id, g] of Object.entries(state.gens)) {
     if (g.status === 'wounded' && g.back <= state.turn) {
       g.status = 'pool';
@@ -161,6 +168,7 @@ export function endTurn(state) {
     }
   }
   if (!state.recognized) state.blockade = clamp(state.blockade + RULES.blockadeDrift, 0, 95);
+  state.stats.maxBlockade = Math.max(state.stats.maxBlockade || 0, state.blockade);
   if (state.turn === RULES.election.turn) election(state);
   state.history.push({ turn: state.turn, will: { USA: state.sides.USA.will, CSA: state.sides.CSA.will }, men: { USA: menOf(state, 'USA'), CSA: menOf(state, 'CSA') } });
   if (checkVictory(state)) return state;
@@ -174,6 +182,7 @@ export function endTurn(state) {
 function election(state) {
   const w = state.sides.USA.will;
   if (w >= RULES.election.need) {
+    state.flags.reelected = true;
     addWill(state, 'USA', 5);
     addWill(state, 'CSA', -10);
     const text = `Lincoln is re-elected with Northern will at ${Math.round(w)}. The South's last hope of a negotiated peace fades.`;

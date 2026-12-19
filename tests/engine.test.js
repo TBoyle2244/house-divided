@@ -284,3 +284,68 @@ test('every decision event has a real option first and labels what-ifs', () => {
     for (const o of e.options.slice(1)) assert.ok(o.text.includes('(What-if)'), `${e.title}: ${o.label}`);
   }
 });
+
+// ---------- Later starts, scorecard, achievements ----------
+import { SCENARIOS, REAL_CAPTURES } from '../js/data/scenarios.js';
+import { scorecard, earnedAchievements, ACHIEVEMENTS } from '../js/engine/score.js';
+import { GENERALS as G2 } from '../js/data/generals.js';
+import { REGIONS as R2 } from '../js/data/regions.js';
+
+test('later starts put the map, armies and generals where they really stood', () => {
+  for (const [year, sc] of Object.entries(SCENARIOS)) {
+    if (!sc.turn) continue;
+    const s = createGame({ side: 'USA', seed: 5, start: +year });
+    assert.equal(s.turn, sc.turn);
+    assert.equal(s.start, +year);
+    for (const id of sc.union) assert.equal(s.owner[id], 'USA', `${year} ${id}`);
+    for (const a of sc.armies) {
+      assert.ok(R2[a.region], a.region);
+      if (a.gen) { assert.equal(G2[a.gen].side, a.side, a.gen); assert.equal(s.gens[a.gen].status, 'army', `${year} ${a.gen}`); }
+      assert.equal(s.owner[a.region], a.side, `${year}: ${a.name} stands on its own side's land`);
+    }
+    for (const side of ['USA', 'CSA']) assert.ok(sc.armies.filter(a => a.side === side).length <= 7);
+    for (const id of sc.retired) assert.equal(s.gens[id].status, 'retired');
+  }
+  const s63 = createGame({ side: 'CSA', seed: 1, start: 1863 });
+  assert.equal(s63.gens.asjohnston.status, 'dead');   // Shiloh, 1862
+  assert.equal(s63.gens.jackson.status, 'army');      // still alive in spring 1863
+  assert.ok(s63.flags.emancipation);
+  const s64 = createGame({ side: 'USA', seed: 1, start: 1864 });
+  assert.equal(s64.gens.jackson.status, 'dead');
+  assert.equal(s64.gens.vandorn.status, 'dead');
+  assert.equal(s64.gens.buford.status, 'dead');
+  assert.equal(s64.gens.lee.status, 'army');
+});
+
+test('a death away from battle happens at the start of its season', () => {
+  const s = createGame({ side: 'USA', seed: 3, start: 1862 });
+  const a = s.armies.find(x => x.gen === 'vandorn');
+  while (s.turn < 8) { while (s.pending.length) chooseEvent(s, 0); endTurn(s); if (s.over) return; }
+  assert.equal(s.gens.vandorn.status, 'dead');
+  assert.ok(!s.armies.some(x => x.gen === 'vandorn'));
+  assert.ok(a);
+});
+
+test('scorecard compares captures with history', () => {
+  const s = createGame({ side: 'USA', seed: 2, start: 1862 });
+  s.taken.USA.VIC = 6; s.owner.VIC = 'USA';
+  const sc = scorecard(s);
+  const vic = sc.rows.find(r => r.id === 'VIC'), nsh = sc.rows.find(r => r.id === 'NSH');
+  assert.equal(vic.good, true);
+  assert.equal(vic.diff, REAL_CAPTURES.VIC.turn - 6);
+  assert.equal(nsh.held, true);
+  assert.ok(sc.lines[0].includes('1 sooner'));
+  const ric = sc.rows.find(r => r.id === 'RIC');
+  assert.equal(ric.you, 'Not yet'); assert.equal(ric.good, null); // spring 1862: Richmond hadn't fallen in history either
+});
+
+test('achievements are earned at the end of a war', () => {
+  const s = createGame({ side: 'USA', seed: 2, start: 1864, difficulty: 'hard' });
+  assert.deepEqual(earnedAchievements(s), []);
+  s.taken.USA.RIC = 13; s.owner.RIC = 'USA';
+  s.over = { winner: 'USA', turn: 13, why: 'test' };
+  const got = earnedAchievements(s);
+  for (const id of ['union', 'early', 'richmond', 'hard', 'late']) assert.ok(got.includes(id), id);
+  assert.ok(!got.includes('dixie'));
+  assert.equal(new Set(ACHIEVEMENTS.map(a => a.id)).size, ACHIEVEMENTS.length);
+});

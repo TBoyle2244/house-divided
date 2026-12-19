@@ -103,6 +103,11 @@ export function fight(state, attackers, region, plan = 'frontal') {
     state.recognition = clamp(state.recognition + r, 0, state.flags.emancipation ? RULES.emancipation.cap : 100);
   }
   state.lastWin[winSide] = state.turn;
+  if (state.stats && !skirmish) {
+    for (const sd of [side, foe]) state.stats.battles[sd]++;
+    state.stats.won[winSide]++;
+    state.stats.lost[side] += aLoss; state.stats.lost[foe] += dLoss;
+  }
 
   const name = skirmish ? `Skirmish at ${REGIONS[region].name}` : REGIONS[region].battle;
   const report = {
