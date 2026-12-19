@@ -1,0 +1,311 @@
+import { REGIONS, neighbors } from '../data/regions.js';
+import { GENERALS } from '../data/generals.js';
+import { RULES, DIFFICULTY } from '../engine/rules.js';
+import { SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf } from '../engine/state.js';
+import { odds, winChance } from '../engine/battle.js';
+import { moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
+import { createGame, endTurn, income, upkeep, recruits, pendingEvent, chooseEvent } from '../engine/turn.js';
+import { checkVictory } from '../engine/victory.js';
+import { isSupplied, suppliedSet } from '../engine/supply.js';
+import { serialize, deserialize } from '../engine/save.js';
+import { mapSVG, shortName } from './map.js';
+import { guideHTML } from './guide.js';
+import { VERSION } from '../version.js';
+
+const KEY = 'house-divided-save';
+const $ = sel => document.querySelector(sel);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = n => `$${Math.round(n)}M`;
+
+let game = null;
+const ui = { tab: 'map', region: null, armyId: null, startSide: 'USA', startDiff: 'normal', guideFrom: null };
+
+function save() { if (game) try { localStorage.setItem(KEY, serialize(game)); } catch (e) { /* storage full or private mode */ } }
+function load() { try { const t = localStorage.getItem(KEY); return t ? deserialize(t) : null; } catch (e) { return null; } }
+function toast(text) {
+  const d = document.createElement('div'); d.className = 'toast'; d.textContent = text;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+}
+
+// ---------- Start screen ----------
+function startScreen() {
+  const saved = load();
+  return `<div class="start">
+    <div class="muted caps">A Civil War strategy game</div>
+    <div class="title">HOUSE DIVIDED</div>
+    <div class="quote">"A house divided against itself cannot stand." Abraham Lincoln, 1858</div>
+    ${saved && !saved.over ? `<button class="primary" data-act="continue" style="width:100%">Continue: ${SIDE_NAME[saved.side]}, ${seasonName(saved.turn)}</button><h3>Or start a new war</h3>` : ''}
+    <div class="pick">
+      <button class="usa ${ui.startSide === 'USA' ? 'on' : ''}" data-act="pick-side" data-side="USA">The Union<br><small>Abraham Lincoln</small></button>
+      <button class="csa ${ui.startSide === 'CSA' ? 'on' : ''}" data-act="pick-side" data-side="CSA">The Confederacy<br><small>Jefferson Davis</small></button>
+    </div>
+    <p class="muted">${ui.startSide === 'USA'
+      ? 'Restore the Union. You have more men, money and factories, but you must invade and conquer, and Northern voters may tire of the war before you win.'
+      : 'Win independence. You don\'t have to conquer the North, only outlast it: hold your key cities and make the war cost more than Northern voters will pay. Note: the Confederacy fought to keep slavery. The game shows that history plainly.'}</p>
+    <div class="seg">${Object.entries(DIFFICULTY).map(([k, d]) => `<button class="${ui.startDiff === k ? 'on' : ''}" data-act="pick-diff" data-diff="${k}">${d.label}</button>`).join('')}</div>
+    <p class="muted">${DIFFICULTY[ui.startDiff].note}</p>
+    <button class="primary" data-act="new" style="width:100%;padding:14px">Begin: April 1861</button>
+    <p><button data-act="guide-open">How to play</button></p>
+    <p class="muted">Version ${VERSION}</p>
+  </div>`;
+}
+
+// ---------- Top bar ----------
+function meter(label, val, color) {
+  return `<div class="meter"><span>${label}</span><div class="bar"><div class="fill" style="width:${Math.max(0, Math.min(100, val))}%;background:${color}"></div></div><span>${Math.round(val)}</span></div>`;
+}
+function topBar() {
+  const me = game.side, S = game.sides[me];
+  return `<div class="top">
+    <div class="row"><span class="season grow">${seasonName(game.turn)}</span><span class="side ${me}">${SIDE_NAME[me]}</span>
+      <button class="qbtn" data-act="guide-open" data-sec="meters" aria-label="Help">?</button></div>
+    <div class="meters">
+      ${meter('Union will', game.sides.USA.will, '#6f8fd0')}
+      ${meter('Rebel will', game.sides.CSA.will, '#b3aca2')}
+      ${meter('Blockade', game.blockade, '#c9a24a')}
+      ${meter('Europe', game.recognized ? 100 : game.recognition, '#b85c4a')}
+    </div>
+    <div class="stats"><span>Treasury <b>${money(S.money)}</b></span><span>Recruits <b>${Math.round(S.manpower)}k</b></span><span>Orders <b>${S.orders}/${RULES.orders}</b></span>
+      <span>Keys held <b>${keysHeld(game, 'USA').length}/7</b> Union</span></div>
+  </div>`;
+}
+
+// ---------- Map tab ----------
+function targetsFor(army) {
+  const t = {};
+  if (!army || army.moves <= 0 || army.side !== game.side) return t;
+  const foe = enemyOf(army.side);
+  const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
+  for (const n of neighbors(army.region)) {
+    if (defendersAt(game, n, foe).length) t[n] = { kind: 'attack', chance: winChance(odds(game, group, n)) };
+    else if (game.owner[n] !== army.side) t[n] = { kind: 'take' };
+    else t[n] = { kind: 'move' };
+  }
+  return t;
+}
+function armyCard(a, picked) {
+  const g = a.gen ? GENERALS[a.gen] : null;
+  const cut = a.side === game.side && !isSupplied(game, a.side, a.region);
+  return `<div class="army ${a.side}${picked ? ' picked' : ''}" data-act="pick-army" data-id="${a.id}">
+    <div class="row"><span class="name grow">${esc(a.name)}</span><b>${Math.round(a.men)}k</b></div>
+    <div class="muted">${esc(genName(a.gen))}${g ? ` · attack ${g.atk} · defense ${g.def}` : ' · attack 1 · defense 1'}</div>
+    <div class="muted">Spirit <span class="spirit"><i style="width:${a.morale}%"></i></span> ${Math.round(a.morale)}
+      ${a.side === game.side ? (a.moves > 0 ? `<span class="tag">${a.moves} move${a.moves > 1 ? 's' : ''} left</span>` : '<span class="tag">done</span>') : ''}
+      ${a.dug ? '<span class="tag">dug in</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
+  </div>`;
+}
+function regionPanel() {
+  const id = ui.region;
+  if (!id) {
+    const ready = armiesOf(game, game.side).filter(a => a.moves > 0).length;
+    return `<div class="panel"><p class="muted">Tap a region to see it. Tap one of your armies, then a gold-ringed region next to it to move or attack. ${ready ? `${ready} of your armies can still move.` : 'All your armies have moved: tap End season.'}</p></div>`;
+  }
+  const R = REGIONS[id], own = game.owner[id];
+  const armies = armiesIn(game, id);
+  const army = armyById(game, ui.armyId);
+  const tags = [R.capital ? 'Capital' : '', R.key ? 'Key objective' : '', R.fort ? `Forts +${Math.round((R.fort - 1) * 100)}%` : '', R.port ? 'Port' : '', R.river ? 'River' : ''].filter(Boolean);
+  let hint = '';
+  if (army && army.region === id && army.side === game.side) hint = army.moves > 0 ? '<p class="muted">Tap a gold-ringed region to move there. The % is your chance to win the battle.</p>' : '<p class="muted">This army has used its move this season.</p>';
+  return `<div class="panel">
+    <div class="row"><h2 class="grow">${R.name}</h2><span class="side ${own}" style="font-size:12px;padding:2px 8px;border-radius:10px">${SIDE_NAME[own]}</span></div>
+    <div class="muted">${tags.map(t => `<span class="tag">${t}</span>`).join('')} Income ${money(R.income)} · ${R.men}k recruits a season · Garrison ${game.garrison[id] || 0}k</div>
+    ${hint}
+    ${armies.map(a => armyCard(a, a.id === ui.armyId)).join('') || '<p class="muted">No armies here.</p>'}
+  </div>`;
+}
+function mapTab() {
+  const army = armyById(game, ui.armyId);
+  const targets = targetsFor(army);
+  return `<div class="mapwrap">${mapSVG(game, { selected: ui.region, from: army && army.region, targets })}</div>
+    <div class="legend"><span><i class="dot" style="background:var(--usa-l)"></i> Union</span><span><i class="dot" style="background:var(--csa-l)"></i> Confederate</span><span>★ capital</span><span>dashed ring: key objective</span>
+      <button class="qbtn" data-act="guide-open" data-sec="map" style="color:var(--ink)">?</button></div>
+    ${regionPanel()}`;
+}
+
+// ---------- Armies tab ----------
+function armiesTab() {
+  const mine = armiesOf(game, game.side), theirs = armiesOf(game, enemyOf(game.side));
+  return `<div class="pad">
+    <div class="row"><h2 class="grow">Your armies (${menOf(game, game.side)}k men)</h2><button class="qbtn" data-act="guide-open" data-sec="armies">?</button></div>
+    ${mine.map(a => `<div data-act="goto" data-region="${a.region}">${armyCard(a)}<div class="muted" style="margin:-4px 0 6px 8px">at ${REGIONS[a.region].name}</div></div>`).join('')}
+    <h2>Enemy armies (${menOf(game, enemyOf(game.side))}k men)</h2>
+    ${theirs.map(a => `<div data-act="goto" data-region="${a.region}">${armyCard(a)}<div class="muted" style="margin:-4px 0 6px 8px">at ${REGIONS[a.region].name}</div></div>`).join('')}
+  </div>`;
+}
+
+// ---------- Government tab ----------
+function govTab() {
+  const me = game.side, S = game.sides[me];
+  const mine = armiesOf(game, me), free = pool(game, me);
+  const sup = suppliedSet(game, me);
+  const homes = regionsOf(game, me).filter(id => sup.has(id) && !armiesIn(game, id, enemyOf(me)).length);
+  const genOpt = free.map(g => `<option value="${g}">${esc(GENERALS[g].name)} (${GENERALS[g].atk}/${GENERALS[g].def})</option>`).join('');
+  const pol = Object.entries(POLICIES).filter(([, p]) => p.side === me).map(([id, p]) => {
+    const why = policyStatus(game, me, id);
+    const done = !p.repeat && game.flags[id];
+    const ports = id === 'landing' ? Object.keys(REGIONS).filter(r => REGIONS[r].port && game.owner[r] === 'CSA') : [];
+    return `<div class="card"><div class="row"><b class="grow">${p.name}</b>${p.cost ? `<span>${money(p.cost)}</span>` : ''}</div>
+      <div class="muted">${p.what}</div>
+      ${done ? '<div class="muted"><b>Done.</b></div>' : `<div class="row" style="margin-top:6px">
+        ${ports.length ? `<select id="landing-port">${ports.map(r => `<option value="${r}">${REGIONS[r].name}</option>`).join('')}</select>` : ''}
+        <button class="small" data-act="policy" data-id="${id}" ${why ? 'disabled' : ''}>Enact</button><span class="muted">${why || ''}</span></div>`}</div>`;
+  }).join('');
+  return `<div class="pad">
+    <div class="row"><h2 class="grow">Government</h2><button class="qbtn" data-act="guide-open" data-sec="gov">?</button></div>
+    <div class="card">
+      <div>Treasury <b>${money(S.money)}</b>: income ${money(income(game, me))} a season, army pay ${money(upkeep(game, me))}.</div>
+      <div>Recruit pool <b>${Math.round(S.manpower)}k</b>: +${recruits(game, me)}k a season.</div>
+      <div>Orders left <b>${S.orders}</b> of ${RULES.orders} (raising armies, changing generals and policies each use one).</div>
+    </div>
+    <h3>Recruit (no order needed)</h3>
+    <div class="muted">${RULES.recruit.men}k men for ${money(RULES.recruit.cost)}. New men lower an army's spirit a little. Armies max out at ${RULES.maxMen}k.</div>
+    ${mine.map(a => `<div class="row" style="margin:6px 0"><span class="grow">${esc(a.name)} <span class="muted">${Math.round(a.men)}k, ${shortName(a.region)}</span></span>
+      <button class="small" data-act="recruit" data-id="${a.id}" ${S.money < RULES.recruit.cost || S.manpower < RULES.recruit.men || a.men + RULES.recruit.men > RULES.maxMen || !sup.has(a.region) ? 'disabled' : ''}>+${RULES.recruit.men}k</button></div>`).join('')}
+    <h3>Raise a new army (1 order)</h3>
+    <div class="muted">${RULES.raise.men}k men for ${money(RULES.raise.cost)}, led by a free general. Up to ${RULES.maxArmies} armies.</div>
+    ${free.length ? `<div class="row wrap" style="margin:6px 0"><select id="raise-region">${homes.map(r => `<option value="${r}">${REGIONS[r].name}</option>`).join('')}</select>
+      <select id="raise-gen">${genOpt}</select><button class="small" data-act="raise" ${S.orders < 1 || S.money < RULES.raise.cost || S.manpower < RULES.raise.men || mine.length >= RULES.maxArmies ? 'disabled' : ''}>Raise</button></div>` : '<p class="muted">No free generals right now.</p>'}
+    <h3>Generals without an army</h3>
+    ${free.length ? free.map(g => `<div class="card"><b>${esc(GENERALS[g].name)}</b> <span class="muted">attack ${GENERALS[g].atk} · defense ${GENERALS[g].def}</span>${GENERALS[g].note ? `<div class="muted">${esc(GENERALS[g].note)}</div>` : ''}
+      <div class="row" style="margin-top:6px"><select data-gen="${g}" class="assign">${mine.map(a => `<option value="${a.id}">${esc(a.name)} (now ${esc(genName(a.gen))})</option>`).join('')}</select>
+      <button class="small" data-act="assign" data-gen="${g}" ${S.orders < 1 ? 'disabled' : ''}>Give command</button></div></div>`).join('') : '<p class="muted">None. New generals arrive as the war goes on.</p>'}
+    <h3>Policies</h3>${pol}
+  </div>`;
+}
+
+function logTab() {
+  return `<div class="pad"><h2>War diary</h2><div class="log">${game.log.map(l => `<div class="${l.kind}-l"><span class="muted">${seasonName(l.turn)}:</span> ${esc(l.text)}</div>`).join('')}</div>
+    <p><button data-act="quit">Main menu</button></p></div>`;
+}
+
+// ---------- Modals ----------
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet">${html}</div>`; m.hidden = false; }
+function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
+
+function battleHTML(r) {
+  const A = SIDE_NAME[r.attacker], D = SIDE_NAME[enemyOf(r.attacker)];
+  return `<div class="battle"><div class="title">${esc(r.name)}</div>
+    <div class="win">${SIDE_NAME[r.winner]} victory${r.decisive ? ' (decisive)' : ''}</div>
+    <table><tr><td></td><td><b>${A}</b> (attacking)</td><td><b>${D}</b></td></tr>
+    <tr><td>Led by</td><td>${esc(r.aGen)}</td><td>${esc(r.dGen)}</td></tr>
+    <tr><td>Men</td><td>${r.aMen}k</td><td>${r.dMen}k</td></tr>
+    <tr><td>Losses</td><td>${r.aLoss}k</td><td>${r.dLoss}k</td></tr></table>
+    ${r.notes.map(n => `<div class="muted" style="margin-top:4px">${esc(n)}</div>`).join('')}</div>`;
+}
+function showEventChoice() {
+  const e = pendingEvent(game);
+  if (!e) return false;
+  modal(`<div class="news"><div class="date">${e.date}</div><h2>${e.title}</h2><p>${e.text}</p></div>
+    ${e.options.map((o, i) => `<div class="card"><button class="primary" data-act="choose" data-i="${i}" style="width:100%">${o.label}</button><div class="muted" style="margin-top:4px">${o.text}</div></div>`).join('')}`);
+  return true;
+}
+function showSeasonReport() {
+  if (game.over) return showGameOver();
+  if (showEventChoice()) return;
+  const mine = game.side;
+  const news = (game.news || []).filter(n => !n.side || n.side === mine);
+  const fights = game.aiReports || [];
+  modal(`<h2>${seasonName(game.turn)}</h2>
+    ${fights.length ? `<h3>The enemy moved</h3>${fights.map(battleHTML).join('')}` : ''}
+    ${news.map(n => `<div class="news">${n.date ? `<div class="date">${n.date}</div>` : ''}<b>${esc(n.title)}</b><div>${esc(n.text)}</div></div>`).join('')}
+    ${!fights.length && !news.length ? '<p class="muted">A quiet season on the enemy side.</p>' : ''}
+    <div class="actions"><button class="primary" data-act="close">To your orders</button></div>`);
+  game.aiReports = [];
+  save();
+}
+function showGameOver() {
+  const o = game.over, won = o.winner === game.side;
+  modal(`<h2>${won ? 'Victory' : 'Defeat'}: ${SIDE_NAME[o.winner]} wins</h2><p>${esc(o.why)}</p>
+    <p class="muted">${seasonName(o.turn)}. Union will ${Math.round(game.sides.USA.will)}, Confederate will ${Math.round(game.sides.CSA.will)}. Union held ${keysHeld(game, 'USA').length} of 7 key objectives.</p>
+    <div class="news"><b>What really happened</b><div>Lee surrendered to Grant at Appomattox Court House on April 9, 1865. About 620,000 soldiers died, and the Thirteenth Amendment ended slavery in the United States that December.</div></div>
+    <div class="actions"><button data-act="close">Look at the map</button><button class="primary" data-act="quit">Main menu</button></div>`);
+}
+function confirmAttack(army, to) {
+  const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
+  const foe = defendersAt(game, to, enemyOf(army.side));
+  const ch = winChance(odds(game, group, to));
+  modal(`<h2>Attack ${REGIONS[to].name}?</h2>
+    <p>${group.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')} against ${foe.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')}.</p>
+    <p><b>About ${Math.round(ch * 100)}% chance to win.</b> ${group.length > 1 ? 'All your armies here that can still move attack together.' : ''}</p>
+    <p class="muted">Win: the enemy falls back or surrenders and you take the region. Lose: you stay where you are with heavy losses and low spirit. Big battles move both sides' will.</p>
+    <div class="actions"><button data-act="close">Cancel</button><button class="primary" data-act="attack" data-to="${to}">Attack</button></div>`);
+}
+
+// ---------- Actions ----------
+function afterAction(res) {
+  if (!res.ok) { toast(res.error); return; }
+  checkVictory(game);
+  save();
+  render();
+  if (res.report) modal(`${battleHTML(res.report)}<div class="actions"><button class="primary" data-act="${game.over ? 'gameover' : 'close'}">Continue</button></div>`);
+  else if (game.over) showGameOver();
+}
+function tapRegion(id) {
+  const army = armyById(game, ui.armyId);
+  const targets = targetsFor(army);
+  if (army && targets[id]) {
+    if (targets[id].kind === 'attack') return confirmAttack(army, id);
+    ui.region = id;
+    return afterAction(moveArmy(game, army.id, id));
+  }
+  ui.region = id;
+  const mine = armiesIn(game, id, game.side);
+  ui.armyId = (mine.find(a => a.moves > 0) || mine[0] || {}).id || null;
+  render();
+}
+function endSeason() {
+  if (pendingEvent(game)) return showEventChoice();
+  const left = armiesOf(game, game.side).filter(a => a.moves > 0).length;
+  const go = () => { closeModal(); endTurn(game); ui.armyId = null; ui.region = null; save(); render(); showSeasonReport(); };
+  if (left && !ui.confirmEnd) {
+    modal(`<h2>End ${seasonName(game.turn)}?</h2><p>${left} of your armies haven't moved. Armies that stay put dig in (+${Math.round((RULES.dugIn - 1) * 100)}% defense) and rest.</p>
+      <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season</button></div>`);
+    return;
+  }
+  go();
+}
+
+function onClick(e) {
+  const el = e.target.closest('[data-act],[data-region]');
+  if (!el) return;
+  const act = el.dataset.act;
+  if (!act && el.dataset.region && game) return tapRegion(el.dataset.region);
+  switch (act) {
+    case 'pick-side': ui.startSide = el.dataset.side; return render();
+    case 'pick-diff': ui.startDiff = el.dataset.diff; return render();
+    case 'new': game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now() }); ui.tab = 'map'; save(); render(); return showSeasonReport();
+    case 'continue': game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
+    case 'quit': closeModal(); game = null; return render();
+    case 'tab': ui.tab = el.dataset.tab; ui.guideFrom = null; window.scrollTo(0, 0); return render();
+    case 'end': return endSeason();
+    case 'end-confirm': closeModal(); ui.confirmEnd = true; endSeason(); ui.confirmEnd = false; return;
+    case 'close': closeModal(); if (game && pendingEvent(game)) showEventChoice(); return;
+    case 'gameover': return showGameOver();
+    case 'choose': { const r = chooseEvent(game, +el.dataset.i); if (!r.ok) return toast(r.error); save(); closeModal(); render(); return showSeasonReport(); }
+    case 'pick-army': { const a = armyById(game, +el.dataset.id); if (a && a.side === game.side) { ui.armyId = a.id; ui.region = a.region; render(); } return; }
+    case 'goto': ui.tab = 'map'; tapRegion(el.dataset.region); return;
+    case 'attack': { closeModal(); const a = armyById(game, ui.armyId); if (a) afterAction(moveArmy(game, a.id, el.dataset.to)); return; }
+    case 'recruit': return afterAction(recruit(game, game.side, +el.dataset.id));
+    case 'raise': return afterAction(raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value));
+    case 'assign': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return afterAction(changeGeneral(game, game.side, +sel.value, el.dataset.gen)); }
+    case 'policy': { const id = el.dataset.id; const port = $('#landing-port'); return afterAction(enactPolicy(game, game.side, id, id === 'landing' && port ? port.value : undefined)); }
+    case 'guide-open': ui.guideFrom = game ? ui.tab : 'start'; ui.tab = 'guide'; ui.guideSec = el.dataset.sec || null; closeModal(); render(); if (ui.guideSec) { const s = document.getElementById(`g-${ui.guideSec}`); if (s) s.scrollIntoView(); } return;
+    case 'guide-close': ui.tab = ui.guideFrom === 'start' || !game ? 'map' : (ui.guideFrom || 'map'); ui.guideFrom = null; return render();
+  }
+}
+
+export function render() {
+  const app = $('#app');
+  if (ui.tab === 'guide') { app.innerHTML = guideHTML(); window.scrollTo(0, 0); return; }
+  if (!game) { app.innerHTML = startScreen(); return; }
+  const tabs = [['map', 'Map'], ['armies', 'Armies'], ['gov', 'Government'], ['log', 'Diary']];
+  const body = { map: mapTab, armies: armiesTab, gov: govTab, log: logTab }[ui.tab] || mapTab;
+  app.innerHTML = `${topBar()}${body()}
+    <nav class="tabs"><div class="in">${tabs.map(([k, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}
+    <button class="end" data-act="end" ${game.over ? 'disabled' : ''}>End season</button></div></nav>`;
+}
+
+export function boot() {
+  document.addEventListener('click', onClick);
+  render();
+}

@@ -1,0 +1,91 @@
+// How to Play. Numbers come from the engine's RULES, so the guide can't drift from the game.
+import { RULES, DIFFICULTY } from '../engine/rules.js';
+import { POLICIES } from '../engine/actions.js';
+import { VERSION, CHANGELOG } from '../version.js';
+
+const pct = x => `${Math.round((x - 1) * 100)}%`;
+const S = (id, title, intro, items = []) => ({ id, title, intro, items });
+const I = (name, what, helps = '', hurts = '') => ({ name, what, helps, hurts });
+
+export const GUIDE = [
+  S('goal', 'The goal', 'You lead the Union or the Confederacy from Fort Sumter (April 1861) to spring 1865, one season per turn.', [
+    I('Union wins', `Break the Confederacy's will to fight (it reaches 0), or by the end of spring 1865 hold Richmond or at least ${RULES.keysToWin} of the 7 key objectives.`),
+    I('Confederacy wins', `Break the Union's will (it reaches 0), or keep Northern will under ${RULES.election.need} at the November 1864 election so Lincoln loses to a peace candidate, or still be standing in spring 1865 with the Union short of its objectives.`),
+    I('Key objectives', 'The seven are Richmond, Nashville, Chattanooga, Atlanta, Vicksburg, New Orleans and Charleston. They have a dashed gold ring on the map. Capitals (Washington and Richmond) also have a star.'),
+  ]),
+  S('season', 'How a season works', 'Each turn is one season: spring, summer, fall and winter.', [
+    I('Your turn', 'Move your armies on the Map tab, recruit and give orders on the Government tab, then tap End season.', 'Order does not matter: you can recruit before or after moving.'),
+    I('Armies move once', 'Each army gets one move a season: to a neighboring region, or into an enemy region to attack it. Stonewall Jackson\'s army gets two.', '', 'An army that has moved shows "done" and its chip on the map fades.'),
+    I('Then the enemy moves', 'After you end the season, the computer moves its armies, real events happen, and everyone is paid. A season report shows the enemy\'s battles and the news.'),
+    I('Kentucky', `Kentucky declared itself neutral in 1861. Nobody may march into it until fall 1861.`, '', 'Blocks the shortest road between Ohio and Tennessee at first.'),
+    I('Winter', `Attacks in winter fight at ${Math.round(RULES.winterAttack * 100)}% strength, and every army loses ${Math.round(RULES.winterLoss * 100)}% of its men to sickness.`, 'A good time to rest and recruit.', 'Bad for attacking.'),
+  ]),
+  S('map', 'The map', 'Each circle is one region. Lines show which regions are next to each other.', [
+    I('Colors', 'Blue regions are Union, gray are Confederate. Chips show the armies there and their total men ("2×60k" means two armies with 60,000 men between them).'),
+    I('Moving', 'Tap one of your armies (or the region it is in). Regions it can reach get a gold ring. A percentage over a region is your chance to win if you attack it. Tap a gold region to go.', 'Moving into an empty enemy region takes it.'),
+    I('Garrisons', `Every region has local troops and forts. Home regions start with ${RULES.garrison.base}k (${RULES.garrison.key}k at key objectives, ${RULES.garrison.capital}k at capitals) and regrow ${RULES.garrison.regrow}k a season. With no army there, the garrison fights alone: a skirmish.`, 'Slows down raids into your land.', ''),
+    I('Holding ground', `When an army takes an enemy region, it leaves ${RULES.occupy.normal}k men behind to hold it (${RULES.occupy.key}k at a key objective). They become that region's garrison.`, '', 'Deep invasions shrink your army.'),
+    I('Forts, ports and rivers', 'Forts make a region harder to attack (Vicksburg +50%, Washington and Richmond +40%). Ports can be reached by Union naval landings. Union gunboats help in river regions.'),
+  ]),
+  S('armies', 'Armies and battles', 'An army\'s strength is its men times its spirit times its general.', [
+    I('Men', `Each army has thousands of men. Recruit ${RULES.recruit.men}k at a time for $${RULES.recruit.cost} million. An army can't grow past ${RULES.maxMen}k.`),
+    I('Spirit', `0 to 100. Winning raises it, losing drops it by 15 (25 in a rout). An army that does not fight in a season gets ${RULES.rest} back. Low spirit makes an army fight at as little as half strength.`),
+    I('Generals', `Each general has an attack and a defense rating from 1 to 5. Each point is worth ${Math.round(RULES.attack.perStar * 100)}% of the army's strength. An army with no commander fights as a 1/1.`, 'A great general can beat a bigger army.', ''),
+    I('Digging in', `An army that did not move last season is dug in and defends at +${pct(RULES.dugIn)}.`, 'Holding a strong position is cheap.', 'You don\'t take ground by sitting still.'),
+    I('Home ground', `Confederate armies fight +${pct(RULES.homeGround)} harder defending land that was Confederate in 1861.`),
+    I('Attacking together', 'When you attack, every one of your armies in the same region that can still move joins in. The best attacking general leads.'),
+    I('Results', 'The winner holds the field. A beaten defender falls back to a friendly region next door, or surrenders if it has nowhere to go. Losers lose 12% to 28% of their men, winners 6% to 11%. Battles move both sides\' will: bigger battles move it more.'),
+    I('Supply', `An army is in supply when a chain of your own regions links it to land your side held in 1861 (the Union navy also supplies any port the Union holds). An army that is cut off loses ${Math.round(RULES.unsupplied.men * 100)}% of its men and ${RULES.unsupplied.morale} spirit each season and can't recruit.`, '', 'Racing deep into enemy land can trap your army.'),
+  ]),
+  S('gov', 'Government: money, men and orders', 'The Government tab is your capital.', [
+    I('Income', `Each region you hold pays money every season, and the rest of your nation adds $${RULES.baseIncome.USA} million (Union) or $${RULES.baseIncome.CSA} million (Confederacy). The blockade cuts Confederate port and cotton income.`),
+    I('Army pay', `Every 1,000 men cost $${RULES.upkeep} million a season. If you can't pay, men desert: every army loses 10 spirit and your will drops 2.`, '', 'Huge armies can bankrupt you.'),
+    I('Recruit pool', 'Regions also give recruits every season. Recruiting and new armies use them up.'),
+    I('Orders', `You get ${RULES.orders} government orders a season. Raising an army, changing a general and enacting a policy each use one. Recruiting does not.`),
+    I('Raising an army', `${RULES.raise.men}k men for $${RULES.raise.cost} million and 1 order, led by a general who has no army. Up to ${RULES.maxArmies} armies.`),
+    I('Changing generals', 'Give a free general command of an army (1 order). The old commander becomes free. New generals arrive when they really rose to command: Grant in fall 1861, Lee in summer 1862, Meade in spring 1863, Sheridan in spring 1864.'),
+  ]),
+  S('policies', 'Policies', 'Laws and programs from the Government tab. Each uses 1 order.', Object.values(POLICIES).map(p => I(`${p.name} (${p.side === 'USA' ? 'Union' : 'Confederacy'}${p.cost ? `, $${p.cost} million` : ''})`, p.what))),
+  S('meters', 'Will, blockade and Europe', 'The four bars at the top.', [
+    I('Will', `How much each nation still wants to fight, 0 to 100. Battles, captured regions and events move it. A captured region costs its owner ${RULES.capture.normal}, a key objective ${RULES.capture.key}, a capital ${RULES.capture.capital}. Every home region the enemy holds costs ${RULES.occupied} more each season, and from spring 1862 both sides lose ${RULES.weariness.USA} a season to war weariness. At 0, that side gives up.`),
+    I('Raiders', 'Sherman and Sheridan wreck railroads and farms: regions they capture cost the enemy double will.'),
+    I('Blockade', `0 to 100: how much of the South's sea trade the Union navy stops. It grows ${RULES.blockadeDrift} a season on its own, and +${RULES.navy.gain} each time the Union builds ships (up to ${RULES.navy.max}).`),
+    I('Europe', `How close Britain and France are to recognizing the Confederacy. Confederate victories (especially in Virginia and Maryland) and envoys raise it; Union victories lower it. At 100 they recognize the South: +$${RULES.recognized.money} million, blockade ${RULES.recognized.blockade}, Confederate will +${RULES.recognized.will}, Union will ${RULES.recognized.unionWill}. After the Emancipation Proclamation it can't pass ${RULES.emancipation.cap}.`),
+    I('The 1864 election', `At the end of fall 1864, if Union will is ${RULES.election.need} or more, Lincoln is re-elected (Union will +5, Confederate will -10). If not, the Confederacy wins. Taking Atlanta in 1864 adds 5 Union will, as it really did.`),
+  ]),
+  S('history', 'Real history in the game', 'Real people and events, with any invented outcome labeled "What-if".', [
+    I('Events', 'Real events happen in the season they did: Fort Sumter, the Trent Affair, greenbacks, the ironclads, the draft riots, the Gettysburg Address, the Thirteenth Amendment and more. Some ask you to decide.'),
+    I('Generals\' fates', 'A general who fights a battle in the season he really died meets the same fate: Lyon at Wilson\'s Creek (summer 1861), A. S. Johnston at Shiloh and McCulloch at Pea Ridge (spring 1862), Stonewall Jackson at Chancellorsville (spring 1863). Keep them out of battle that season and they live.'),
+    I('Battle names', 'Each battle is named after the real one fought in that region: Bull Run, Antietam, Shiloh, Gettysburg, Chickamauga and more.'),
+    I('Ratings', 'Generals\' ratings and region values are the game\'s judgment, not settled history.'),
+  ]),
+  S('difficulty', 'Difficulty', '', Object.values(DIFFICULTY).map(d => I(d.label, d.note))),
+];
+
+export const FAQ = [
+  ['Why can\'t my army move?', 'It already moved this season (its card says "done"). Every army gets one move a season; Jackson\'s gets two.'],
+  ['Why can\'t I recruit?', `You need $${RULES.recruit.cost} million and ${RULES.recruit.men}k in the recruit pool, the army must be under ${RULES.maxMen}k, and it must be in supply.`],
+  ['What does the % over a region mean?', 'Your chance to win if you attack it now, counting men, spirit, generals, forts and digging in. Luck can swing a battle about 25% either way.'],
+  ['My army says "cut off". What do I do?', 'Retake a region that links it back to your own land, or march it home. It loses men every season it stays cut off.'],
+  ['Why did my general die?', 'He fought in the season he really died. See "Generals\' fates".'],
+  ['How do I play as the South and win?', 'Defend your key cities, dig in, win big battles in Virginia to raise Europe\'s interest, and wear Northern will down before the November 1864 election.'],
+  ['How do I play as the North and win?', 'Build the blockade, use the river gunboats, take the Mississippi (Memphis, Vicksburg, New Orleans), and keep winning so Northern will stays high for the 1864 election.'],
+  ['Is my game saved?', 'Yes, after every move, on this phone\'s browser. Continue it from the start screen.'],
+];
+
+export const UPDATED = '2026-12-19';
+export const WHATS_NEW = CHANGELOG.map(c => `${c.v}: ${c.text}`);
+
+export function guideHTML() {
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  return `<div class="pad guide">
+    <div class="row"><h1 class="grow">How to play</h1><button class="primary guide-close" data-act="guide-close">Back</button></div>
+    <p class="muted">House Divided ${VERSION} · updated ${UPDATED}</p>
+    <div class="card"><b>What's new</b>${WHATS_NEW.slice(0, 3).map(w => `<div class="muted">${esc(w)}</div>`).join('')}</div>
+    ${GUIDE.map(s => `<h3 id="g-${s.id}">${esc(s.title)}</h3>${s.intro ? `<p>${esc(s.intro)}</p>` : ''}
+      ${s.items.map(i => `<div class="item"><b>${esc(i.name)}.</b> ${esc(i.what)}${i.helps ? `<div class="hl">Helps: ${esc(i.helps)}</div>` : ''}${i.hurts ? `<div class="hu">Hurts: ${esc(i.hurts)}</div>` : ''}</div>`).join('')}`).join('')}
+    <h3 id="g-faq">Questions</h3>
+    ${FAQ.map(([q, a]) => `<div class="item"><b>${esc(q)}</b><div>${esc(a)}</div></div>`).join('')}
+    <p><button class="primary guide-close" data-act="guide-close">Back to the game</button></p>
+  </div>`;
+}

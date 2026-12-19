@@ -1,0 +1,75 @@
+import { REGIONS, KEYS } from '../data/regions.js';
+import { GENERALS, START_ARMIES } from '../data/generals.js';
+import { RULES } from './rules.js';
+
+export const SIDES = ['USA', 'CSA'];
+export const SIDE_NAME = { USA: 'Union', CSA: 'Confederacy' };
+export const enemyOf = side => (side === 'USA' ? 'CSA' : 'USA');
+const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
+
+export function seasonName(turn) {
+  const year = 1861 + Math.floor(turn / 4);
+  const s = SEASONS[turn % 4];
+  return s === 'Winter' ? `Winter ${year}–${String(year + 1).slice(2)}` : `${s} ${year}`;
+}
+export const isWinter = turn => turn % 4 === 3;
+
+export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now() } = {}) {
+  const S = RULES.start;
+  const state = {
+    v: 1, side, difficulty, turn: 0, rng: seed >>> 0, nextId: 1,
+    owner: {}, garrison: {}, armies: [], gens: {},
+    sides: {
+      USA: { ...S.USA, orders: RULES.orders, raised: 0 },
+      CSA: { ...S.CSA, orders: RULES.orders, raised: 0 },
+    },
+    blockade: S.blockade, recognition: S.recognition, recognized: false,
+    flags: {}, lastWin: { USA: -9, CSA: -9 },
+    log: [], reports: [], pending: [], over: null, history: [],
+  };
+  for (const id of Object.keys(REGIONS)) { state.owner[id] = REGIONS[id].owner; state.garrison[id] = baseGarrison(id); }
+  for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = { status: g.from <= 0 ? 'pool' : 'future' };
+  for (const a of START_ARMIES) addArmy(state, a.side, a.name, a.region, a.men, a.gen);
+  return state;
+}
+
+export function addArmy(state, side, name, region, men, gen) {
+  const army = { id: state.nextId++, name, side, region, men, morale: 80, gen: gen || null, moves: 0, fought: false, moved: false, dug: false };
+  if (gen) state.gens[gen].status = 'army';
+  state.armies.push(army);
+  return army;
+}
+
+export const armyById = (state, id) => state.armies.find(a => a.id === id);
+export const armiesIn = (state, region, side) => state.armies.filter(a => a.region === region && (!side || a.side === side));
+export const armiesOf = (state, side) => state.armies.filter(a => a.side === side);
+export const menOf = (state, side) => Math.round(armiesOf(state, side).reduce((t, a) => t + a.men, 0));
+export const regionsOf = (state, side) => Object.keys(state.owner).filter(id => state.owner[id] === side);
+export const keysHeld = (state, side) => KEYS.filter(id => state.owner[id] === side);
+export const genRating = (gen, kind) => (gen ? GENERALS[gen][kind] : 1);
+export const genName = gen => (gen ? GENERALS[gen].name : 'No commander');
+export const pool = (state, side) => Object.keys(state.gens).filter(id => state.gens[id].status === 'pool' && GENERALS[id].side === side);
+export const movesFor = army => (army.gen && GENERALS[army.gen].trait === 'fast' ? 2 : 1);
+export const isAI = (state, side) => state.side !== side;
+
+export function log(state, text, kind = 'info') {
+  state.log.unshift({ turn: state.turn, text, kind });
+  if (state.log.length > 200) state.log.length = 200;
+}
+
+export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+export function addWill(state, side, n) {
+  state.sides[side].will = clamp(Math.round((state.sides[side].will + n) * 10) / 10, 0, 100);
+}
+
+// Local troops and forts guard each home region even with no army there.
+export function baseGarrison(id) {
+  const R = REGIONS[id], G = RULES.garrison;
+  return R.capital ? G.capital : R.key ? G.key : G.base;
+}
+// Who fights for a region: its armies, or if none, its garrison.
+export function defendersAt(state, region, side) {
+  const armies = armiesIn(state, region, side);
+  if (armies.length || state.owner[region] !== side || !(state.garrison[region] > 0)) return armies;
+  return [{ id: 0, name: `${REGIONS[region].name} garrison`, side, region, men: state.garrison[region], morale: 70, gen: null, dug: true, garrison: true }];
+}

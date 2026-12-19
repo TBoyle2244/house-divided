@@ -1,0 +1,180 @@
+import { REGIONS, neighbors } from '../data/regions.js';
+import { GENERALS } from '../data/generals.js';
+import { EVENTS } from '../data/events.js';
+import { RULES, DIFFICULTY } from './rules.js';
+import { newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME } from './state.js';
+import { checkVictory, finalVerdict } from './victory.js';
+import { aiTurn } from './ai.js';
+import { suppliedSet } from './supply.js';
+
+// Money a side earns each season, before upkeep.
+export function income(state, side) {
+  let n = RULES.baseIncome[side];
+  for (const id of regionsOf(state, side)) {
+    const R = REGIONS[id];
+    const share = R.owner === side ? 1 : RULES.occupiedIncome; // conquered land pays little
+    n += (side === 'CSA' && R.port ? R.income * (1 - state.blockade / 100) : R.income) * share;
+  }
+  if (side === 'CSA') {
+    n -= RULES.baseIncome.CSA * 0.7 * (state.blockade / 100); // cotton exports run the blockade
+    if (state.flags.emancipation) n *= RULES.emancipation.csaIncome;
+  }
+  const D = DIFFICULTY[state.difficulty] || DIFFICULTY.normal;
+  n *= isAI(state, side) ? D.ai : D.player;
+  return Math.round(n);
+}
+export const upkeep = (state, side) => Math.round(menOf(state, side) * RULES.upkeep);
+export function recruits(state, side) {
+  let n = RULES.baseMen[side];
+  for (const id of regionsOf(state, side)) if (REGIONS[id].owner === side) n += REGIONS[id].men;
+  if (side === 'USA' && state.flags.emancipation && state.turn >= RULES.emancipation.usctFrom) n += RULES.emancipation.usct;
+  if (side === 'USA' && state.flags.draft) n += RULES.draft.perSeason;
+  if (side === 'CSA' && state.flags.conscription) n += RULES.conscription.perSeason;
+  return n;
+}
+
+export function applyEffects(state, fx = {}) {
+  for (const [side, n] of Object.entries(fx.will || {})) addWill(state, side, n);
+  for (const [side, n] of Object.entries(fx.money || {})) state.sides[side].money = Math.max(0, state.sides[side].money + n);
+  for (const [side, n] of Object.entries(fx.men || {})) state.sides[side].manpower += n;
+  if (fx.blockade) state.blockade = clamp(state.blockade + fx.blockade, 0, 95);
+  if (fx.recognition && !state.recognized) state.recognition = clamp(state.recognition + fx.recognition, 0, state.flags.emancipation ? RULES.emancipation.cap : 100);
+}
+
+// Start a season: new generals arrive, armies and orders reset, real events happen.
+export function beginTurn(state) {
+  state.reports = [];
+  state.news = state.carry || [];
+  state.carry = [];
+  for (const [id, g] of Object.entries(GENERALS)) {
+    if (g.from === state.turn && state.gens[id].status === 'future') {
+      state.gens[id].status = 'pool';
+      if (state.turn > 0) state.news.push({ title: `${g.name} is ready to command`, text: `${g.note || 'A new general'} Assign him from the Government tab.`, side: g.side });
+    }
+  }
+  for (const s of SIDES) state.sides[s].orders = RULES.orders;
+  for (const a of state.armies) { a.moves = movesFor(a); a.fought = false; a.moved = false; }
+  for (const e of EVENTS.filter(e => e.turn === state.turn)) {
+    if (e.when && !e.when(state)) continue;
+    if (e.choice) {
+      if (isAI(state, e.choice)) { applyEffects(state, e.options[0].effects); state.news.push({ title: e.title, date: e.date, text: `${e.text} ${SIDE_NAME[e.choice]} chose: ${e.options[0].label}.` }); }
+      else state.pending.push(e.title);
+    } else {
+      applyEffects(state, e.effects);
+      state.news.push({ title: e.title, date: e.date, text: e.text });
+    }
+  }
+  checkRecognition(state);
+}
+
+export function pendingEvent(state) {
+  return state.pending.length ? EVENTS.find(e => e.title === state.pending[0]) : null;
+}
+export function chooseEvent(state, option) {
+  const e = pendingEvent(state);
+  if (!e) return { ok: false, error: 'Nothing to decide.' };
+  const o = e.options[option];
+  if (!o) return { ok: false, error: 'Pick an option.' };
+  applyEffects(state, o.effects);
+  state.pending.shift();
+  log(state, `${e.title}: ${o.label}.`, 'policy');
+  checkRecognition(state);
+  return { ok: true };
+}
+
+function checkRecognition(state) {
+  if (state.recognized || state.recognition < 100) return;
+  const R = RULES.recognized;
+  state.recognized = true;
+  state.sides.CSA.money += R.money;
+  state.blockade = clamp(state.blockade + R.blockade, 0, 95);
+  addWill(state, 'CSA', R.will);
+  addWill(state, 'USA', R.unionWill);
+  const text = 'Britain and France recognize the Confederate States as a nation. Loans and warships flow south and the blockade weakens. (What-if: this never happened.)';
+  (state.news = state.news || []).push({ title: 'Europe recognizes the Confederacy', text });
+  log(state, text, 'end');
+}
+
+function upkeepSide(state, side) {
+  const s = state.sides[side];
+  s.money += income(state, side) - upkeep(state, side);
+  s.manpower += recruits(state, side);
+  if (s.money < 0) {
+    s.money = 0;
+    addWill(state, side, -2);
+    for (const a of armiesOf(state, side)) a.morale = clamp(a.morale - 10, 10, 100);
+    log(state, `${SIDE_NAME[side]} cannot pay its soldiers. Desertion spreads.`);
+  }
+  const sup = suppliedSet(state, side);
+  for (const a of armiesOf(state, side)) {
+    if (!sup.has(a.region)) {
+      a.men = Math.round(a.men * (1 - RULES.unsupplied.men) * 10) / 10;
+      a.morale = clamp(a.morale - RULES.unsupplied.morale, 10, 100);
+      a.cut = true;
+      a.dug = false;
+      continue;
+    }
+    a.cut = false;
+    if (!a.fought) a.morale = clamp(a.morale + RULES.rest + (a.gen && GENERALS[a.gen].trait === 'organizer' ? RULES.organizerRest : 0), 0, 100);
+    a.dug = !a.moved;
+    if (isWinter(state.turn)) a.men = Math.round(a.men * (1 - RULES.winterLoss) * 10) / 10;
+  }
+  if (state.turn >= RULES.weariness.from) addWill(state, side, -RULES.weariness[side]);
+  const lost = Object.keys(REGIONS).filter(id => REGIONS[id].owner === side && state.owner[id] !== side).length;
+  if (lost) addWill(state, side, -lost * RULES.occupied);
+}
+
+// End the season: the computer moves, everyone is paid, then the calendar turns.
+export function endTurn(state) {
+  if (state.over) return state;
+  if (state.pending.length) return state;
+  const ai = SIDES.find(s => isAI(state, s));
+  const before = state.reports.length;
+  aiTurn(state, ai);
+  state.aiReports = state.reports.slice(before);
+  if (checkVictory(state)) return state;
+  for (const side of SIDES) upkeepSide(state, side);
+  for (const id of Object.keys(REGIONS)) {
+    const own = state.owner[id], home = REGIONS[id].owner;
+    if (home === own) { state.garrison[id] = Math.min(baseGarrison(id), (state.garrison[id] || 0) + RULES.garrison.regrow); continue; }
+    // Conquered land far from your armies slips away: local fighters wear the garrison down.
+    const near = [id, ...neighbors(id)].some(r => armiesIn(state, r, own).length);
+    if (near) continue;
+    state.garrison[id] = Math.max(0, (state.garrison[id] || 0) - RULES.erode);
+    if (state.garrison[id] <= 0) {
+      state.owner[id] = home;
+      state.garrison[id] = RULES.garrison.regrow;
+      addWill(state, home, RULES.capture.normal);
+      log(state, `${REGIONS[id].name} rises up and returns to the ${SIDE_NAME[home]}.`, 'capture');
+    }
+  }
+  if (!state.recognized) state.blockade = clamp(state.blockade + RULES.blockadeDrift, 0, 95);
+  if (state.turn === RULES.election.turn) election(state);
+  state.history.push({ turn: state.turn, will: { USA: state.sides.USA.will, CSA: state.sides.CSA.will }, men: { USA: menOf(state, 'USA'), CSA: menOf(state, 'CSA') } });
+  if (checkVictory(state)) return state;
+  if (state.turn >= RULES.lastTurn) { finalVerdict(state); return state; }
+  state.turn++;
+  beginTurn(state);
+  log(state, `${seasonName(state.turn)} begins.`, 'season');
+  return state;
+}
+
+function election(state) {
+  const w = state.sides.USA.will;
+  if (w >= RULES.election.need) {
+    addWill(state, 'USA', 5);
+    addWill(state, 'CSA', -10);
+    const text = `Lincoln is re-elected with Northern will at ${Math.round(w)}. The South's last hope of a negotiated peace fades.`;
+    (state.carry = state.carry || []).push({ title: 'The 1864 election', text });
+    log(state, text, 'end');
+  } else {
+    state.over = { winner: 'CSA', turn: state.turn, why: `Northern will was only ${Math.round(w)} (Lincoln needed ${RULES.election.need}). George McClellan wins the 1864 election and his party's peace platform ends the war. (What-if: Lincoln really won after Atlanta fell.)` };
+    log(state, `Confederacy wins. ${state.over.why}`, 'end');
+  }
+}
+
+export function createGame(opts) {
+  const state = newGame(opts);
+  beginTurn(state);
+  return state;
+}
