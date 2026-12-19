@@ -42,6 +42,17 @@ export const EDGES = [
   ['CHA', 'ATL'], ['ATL', 'SAV'], ['ATL', 'CAR'], ['SAV', 'CHS'], ['CHS', 'CAR'], ['SAV', 'CAR'], ['ETN', 'CAR'],
 ];
 
+// Railroads: the main lines of 1861, as links between neighboring regions.
+export const RAILS = [
+  ['PHL', 'MD'], ['MD', 'WAS'], ['PHL', 'OHI'], ['OHI', 'WVA'], ['WVA', 'MD'], ['OHI', 'KY'], ['OHI', 'CAI'], ['CAI', 'KY'],
+  ['KY', 'NSH'], ['NSH', 'CHA'], ['CHA', 'ATL'], ['CHA', 'ETN'], ['ETN', 'SHN'], ['SHN', 'RIC'], ['WAS', 'NVA'], ['NVA', 'SHN'],
+  ['NVA', 'FRE'], ['FRE', 'RIC'], ['RIC', 'CAR'], ['CAR', 'CHS'], ['CHS', 'SAV'], ['SAV', 'ATL'], ['ATL', 'MOB'], ['MOB', 'COR'],
+  ['COR', 'MEM'], ['COR', 'VIC'], ['VIC', 'NOL'], ['NSH', 'COR'],
+];
+const RAIL_ADJ = {};
+for (const [a, b] of RAILS) { (RAIL_ADJ[a] = RAIL_ADJ[a] || []).push(b); (RAIL_ADJ[b] = RAIL_ADJ[b] || []).push(a); }
+export const railNeighbors = id => RAIL_ADJ[id] || [];
+
 export const KEYS = Object.keys(REGIONS).filter(id => REGIONS[id].key);
 
 const ADJ = {};

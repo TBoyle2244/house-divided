@@ -1,6 +1,7 @@
 // How to Play. Numbers come from the engine's RULES, so the guide can't drift from the game.
 import { RULES, DIFFICULTY } from '../engine/rules.js';
 import { POLICIES } from '../engine/actions.js';
+import { PLANS } from '../engine/battle.js';
 import { VERSION, CHANGELOG } from '../version.js';
 
 const pct = x => `${Math.round((x - 1) * 100)}%`;
@@ -16,13 +17,14 @@ export const GUIDE = [
   S('season', 'How a season works', 'Each turn is one season: spring, summer, fall and winter.', [
     I('Your turn', 'Move your armies on the Map tab, recruit and give orders on the Government tab, then tap End season.', 'Order does not matter: you can recruit before or after moving.'),
     I('Armies move once', 'Each army gets one move a season: to a neighboring region, or into an enemy region to attack it. Stonewall Jackson\'s army gets two.', '', 'An army that has moved shows "done" and its chip on the map fades.'),
-    I('Then the enemy moves', 'After you end the season, the computer moves its armies, real events happen, and everyone is paid. A season report shows the enemy\'s battles and the news.'),
+    I('Undo', 'Changed your mind? Undo last action (under the map) takes back moves, train trips, recruiting, new armies, new generals and policies, one at a time, back to the start of the season.', 'Try ideas freely.', 'A battle can\'t be undone: once shots are fired, it stands, and so does everything before it.'),
+    I('Then the enemy moves', 'After you end the season, the computer moves its armies, real events happen, and everyone is paid. A season report shows the enemy\'s battles and the news, and arrows on the map show every enemy move (dashed arrows went by rail). Tap Replay to watch them one by one, or Hide.'),
     I('Kentucky', `Kentucky declared itself neutral in 1861. Nobody may march into it until fall 1861.`, '', 'Blocks the shortest road between Ohio and Tennessee at first.'),
     I('Winter', `Attacks in winter fight at ${Math.round(RULES.winterAttack * 100)}% strength, and every army loses ${Math.round(RULES.winterLoss * 100)}% of its men to sickness.`, 'A good time to rest and recruit.', 'Bad for attacking.'),
   ]),
   S('map', 'The map', 'Each circle is one region. Lines show which regions are next to each other.', [
     I('Colors', 'Blue regions are Union, gray are Confederate. Chips show the armies there and their total men ("2×60k" means two armies with 60,000 men between them).'),
-    I('Moving', 'Tap one of your armies (or the region it is in). Regions it can reach get a gold ring. A percentage over a region is your chance to win if you attack it. Tap a gold region to go.', 'Moving into an empty enemy region takes it.'),
+    I('Moving', 'Tap one of your armies (or the region it is in). Regions it can reach get a gold ring. A percentage over a region is your best chance to win if you attack it. Tap a gold region to go.', 'Moving into an empty enemy region takes it.'),
     I('Garrisons', `Every region has local troops and forts. Home regions start with ${RULES.garrison.base}k (${RULES.garrison.key}k at key objectives, ${RULES.garrison.capital}k at capitals) and regrow ${RULES.garrison.regrow}k a season. With no army there, the garrison fights alone: a skirmish.`, 'Slows down raids into your land.', ''),
     I('Holding ground', `When an army takes an enemy region, it leaves ${RULES.occupy.normal}k men behind to hold it (${RULES.occupy.key}k at a key objective). They become that region's garrison.`, '', 'Deep invasions shrink your army.'),
     I('Forts, ports and rivers', 'Forts make a region harder to attack (Vicksburg +50%, Washington and Richmond +40%). Ports can be reached by Union naval landings. Union gunboats help in river regions.'),
@@ -33,6 +35,8 @@ export const GUIDE = [
     I('Generals', `Each general has an attack and a defense rating from 1 to 5. Each point is worth ${Math.round(RULES.attack.perStar * 100)}% of the army's strength. An army with no commander fights as a 1/1.`, 'A great general can beat a bigger army.', ''),
     I('Digging in', `An army that did not move last season is dug in and defends at +${pct(RULES.dugIn)}.`, 'Holding a strong position is cheap.', 'You don\'t take ground by sitting still.'),
     I('Home ground', `Confederate armies fight +${pct(RULES.homeGround)} harder defending land that was Confederate in 1861.`),
+    I('Battle plans', `When you attack, pick a plan. The % on each is your chance to win with it. ${Object.values(PLANS).map(p => `${p.name}: ${p.what}`).join(' ')}`, 'A good general makes the flank march strong; a siege cracks forts and dug-in armies.', 'A flank march with a weak general can go badly wrong. A frontal assault is bloody.'),
+    I('Railroads', `An army that has not moved this season can take the train: it rides your own rail lines (the dotted lines on the map) as far as they go, through your own regions with no enemy army in them. Places it can reach get a blue dashed ring marked "by rail". Uses the army's move and 1 government order. It can't attack by rail.`, 'Rush an army across the map to save a city or join a big attack, like Longstreet reaching Chickamauga in 1863.', 'Costs an order, and the enemy can use its own railroads the same way. Taking enemy rail hubs (Chattanooga, Atlanta, Corinth) breaks their network.'),
     I('Attacking together', 'When you attack, every one of your armies in the same region that can still move joins in. The best attacking general leads.'),
     I('Results', 'The winner holds the field. A beaten defender falls back to a friendly region next door, or surrenders if it has nowhere to go. Losers lose 12% to 28% of their men, winners 6% to 11%. Battles move both sides\' will: bigger battles move it more.'),
     I('Supply', `An army is in supply when a chain of your own regions links it to land your side held in 1861 (the Union navy also supplies any port the Union holds). An army that is cut off loses ${Math.round(RULES.unsupplied.men * 100)}% of its men and ${RULES.unsupplied.morale} spirit each season and can't recruit.`, '', 'Racing deep into enemy land can trap your army.'),

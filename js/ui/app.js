@@ -2,8 +2,8 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from '../engine/rules.js';
 import { SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf } from '../engine/state.js';
-import { odds, winChance } from '../engine/battle.js';
-import { moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
+import { planChance, PLANS } from '../engine/battle.js';
+import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
 import { createGame, endTurn, income, upkeep, recruits, pendingEvent, chooseEvent } from '../engine/turn.js';
 import { checkVictory } from '../engine/victory.js';
 import { isSupplied, suppliedSet } from '../engine/supply.js';
@@ -18,7 +18,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const money = n => `$${Math.round(n)}M`;
 
 let game = null;
-const ui = { tab: 'map', region: null, armyId: null, startSide: 'USA', startDiff: 'normal', guideFrom: null };
+const ui = { tab: 'map', region: null, armyId: null, startSide: 'USA', startDiff: 'normal', guideFrom: null, undo: [], showEnemy: false, replay: false };
 
 function save() { if (game) try { localStorage.setItem(KEY, serialize(game)); } catch (e) { /* storage full or private mode */ } }
 function load() { try { const t = localStorage.getItem(KEY); return t ? deserialize(t) : null; } catch (e) { return null; } }
@@ -77,10 +77,11 @@ function targetsFor(army) {
   const foe = enemyOf(army.side);
   const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
   for (const n of neighbors(army.region)) {
-    if (defendersAt(game, n, foe).length) t[n] = { kind: 'attack', chance: winChance(odds(game, group, n)) };
+    if (defendersAt(game, n, foe).length) t[n] = { kind: 'attack', chance: Math.max(...Object.keys(PLANS).map(p => planChance(game, group, n, p) ?? 0)) };
     else if (game.owner[n] !== army.side) t[n] = { kind: 'take' };
     else t[n] = { kind: 'move' };
   }
+  if (game.sides[army.side].orders > 0) for (const r of railTargets(game, army)) if (!t[r]) t[r] = { kind: 'rail' };
   return t;
 }
 function armyCard(a, picked) {
@@ -105,7 +106,7 @@ function regionPanel() {
   const army = armyById(game, ui.armyId);
   const tags = [R.capital ? 'Capital' : '', R.key ? 'Key objective' : '', R.fort ? `Forts +${Math.round((R.fort - 1) * 100)}%` : '', R.port ? 'Port' : '', R.river ? 'River' : ''].filter(Boolean);
   let hint = '';
-  if (army && army.region === id && army.side === game.side) hint = army.moves > 0 ? '<p class="muted">Tap a gold-ringed region to move there. The % is your chance to win the battle.</p>' : '<p class="muted">This army has used its move this season.</p>';
+  if (army && army.region === id && army.side === game.side) hint = army.moves > 0 ? '<p class="muted">Tap a gold-ringed region to move there. The % is your best chance to win the battle. Blue dashed rings marked "by rail" can be reached by train (uses 1 order).</p>' : '<p class="muted">This army has used its move this season.</p>';
   return `<div class="panel">
     <div class="row"><h2 class="grow">${R.name}</h2><span class="side ${own}" style="font-size:12px;padding:2px 8px;border-radius:10px">${SIDE_NAME[own]}</span></div>
     <div class="muted">${tags.map(t => `<span class="tag">${t}</span>`).join('')} Income ${money(R.income)} · ${R.men}k recruits a season · Garrison ${game.garrison[id] || 0}k</div>
@@ -116,7 +117,11 @@ function regionPanel() {
 function mapTab() {
   const army = armyById(game, ui.armyId);
   const targets = targetsFor(army);
-  return `<div class="mapwrap">${mapSVG(game, { selected: ui.region, from: army && army.region, targets })}</div>
+  const arrows = ui.showEnemy ? (game.enemyMoves || []) : [];
+  const banner = ui.showEnemy && arrows.length ? `<div class="banner"><span class="grow">Arrows show the enemy's ${arrows.length} moves last season (dashed: by rail).</span><button class="small" data-act="replay">Replay</button><button class="small" data-act="hide-enemy">Hide</button></div>`
+    : (game.enemyMoves || []).length ? `<div class="banner" style="background:var(--paper2)"><span class="grow muted">See what the enemy did last season.</span><button class="small" data-act="show-enemy">Show enemy moves</button></div>` : '';
+  const undo = ui.undo.length ? `<div class="banner" style="background:var(--paper2)"><span class="grow muted">Changed your mind?</span><button class="small" data-act="undo">Undo last action</button></div>` : '';
+  return `${banner}<div class="mapwrap">${mapSVG(game, { selected: ui.region, from: army && army.region, targets, arrows, replay: ui.replay })}</div>${undo}
     <div class="legend"><span><i class="dot" style="background:var(--usa-l)"></i> Union</span><span><i class="dot" style="background:var(--csa-l)"></i> Confederate</span><span>★ capital</span><span>dashed ring: key objective</span>
       <button class="qbtn" data-act="guide-open" data-sec="map" style="color:var(--ink)">?</button></div>
     ${regionPanel()}`;
@@ -182,9 +187,18 @@ function logTab() {
 function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet">${html}</div>`; m.hidden = false; }
 function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
 
+function fieldHTML(r) {
+  const blocks = (men, loss, side) => {
+    const n = Math.max(1, Math.min(40, Math.round(men / 3))), lost = Math.min(n, Math.round(loss / 3));
+    return Array.from({ length: n }, (_, i) => `<i class="${side}${i >= n - lost ? ' lost' : ''}" style="animation-delay:${0.6 + (i % 7) * 0.08}s"></i>`).join('');
+  };
+  const won = r.winner === r.attacker;
+  const smoke = Array.from({ length: 6 }, (_, i) => `<span class="smoke" style="left:${10 + i * 15}%;top:${35 + (i % 2) * 12}%;animation-delay:${0.3 + i * 0.15}s"></span>`).join('');
+  return `<div class="field"><div class="rowd${won ? ' broke' : ''}">${blocks(r.dMen, r.dLoss, enemyOf(r.attacker))}</div>${smoke}<div class="rowa${won ? '' : ' held'}">${blocks(r.aMen, r.aLoss, r.attacker)}</div></div>`;
+}
 function battleHTML(r) {
   const A = SIDE_NAME[r.attacker], D = SIDE_NAME[enemyOf(r.attacker)];
-  return `<div class="battle"><div class="title">${esc(r.name)}</div>
+  return `<div class="battle"><div class="title">${esc(r.name)}</div>${r.plan && PLANS[r.plan] ? `<div class="muted">${A} plan: ${PLANS[r.plan].name}</div>` : ''}${fieldHTML(r)}
     <div class="win">${SIDE_NAME[r.winner]} victory${r.decisive ? ' (decisive)' : ''}</div>
     <table><tr><td></td><td><b>${A}</b> (attacking)</td><td><b>${D}</b></td></tr>
     <tr><td>Led by</td><td>${esc(r.aGen)}</td><td>${esc(r.dGen)}</td></tr>
@@ -223,15 +237,29 @@ function showGameOver() {
 function confirmAttack(army, to) {
   const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
   const foe = defendersAt(game, to, enemyOf(army.side));
-  const ch = winChance(odds(game, group, to));
-  modal(`<h2>Attack ${REGIONS[to].name}?</h2>
+  const plans = Object.entries(PLANS).map(([id, p]) => {
+    const ch = planChance(game, group, to, id);
+    return `<button class="plan" data-act="attack" data-to="${to}" data-plan="${id}" ${ch === null ? 'disabled' : ''}>
+      <span class="pct">${ch === null ? 'n/a' : Math.round(ch * 100) + '%'}</span><b>${p.name}</b><small>${p.what}</small></button>`;
+  }).join('');
+  modal(`<div class="row"><h2 class="grow">Attack ${REGIONS[to].name}</h2><button class="qbtn" data-act="guide-open" data-sec="armies">?</button></div>
     <p>${group.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')} against ${foe.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')}.</p>
-    <p><b>About ${Math.round(ch * 100)}% chance to win.</b> ${group.length > 1 ? 'All your armies here that can still move attack together.' : ''}</p>
-    <p class="muted">Win: the enemy falls back or surrenders and you take the region. Lose: you stay where you are with heavy losses and low spirit. Big battles move both sides' will.</p>
-    <div class="actions"><button data-act="close">Cancel</button><button class="primary" data-act="attack" data-to="${to}">Attack</button></div>`);
+    <p class="muted">${group.length > 1 ? 'All your armies here that can still move attack together. ' : ''}Pick a battle plan. The % is your chance to win.</p>
+    <div class="plans">${plans}</div>
+    <div class="actions"><button data-act="close">Cancel</button></div>`);
 }
 
 // ---------- Actions ----------
+function doAct(fn) {
+  const before = serialize(game);
+  const res = fn();
+  if (res.ok) {
+    if (res.report) ui.undo = []; // battles can't be taken back
+    else { ui.undo.push(before); if (ui.undo.length > 20) ui.undo.shift(); }
+    ui.showEnemy = false; ui.replay = false;
+  }
+  return afterAction(res);
+}
 function afterAction(res) {
   if (!res.ok) { toast(res.error); return; }
   checkVictory(game);
@@ -246,7 +274,8 @@ function tapRegion(id) {
   if (army && targets[id]) {
     if (targets[id].kind === 'attack') return confirmAttack(army, id);
     ui.region = id;
-    return afterAction(moveArmy(game, army.id, id));
+    if (targets[id].kind === 'rail') return doAct(() => railMove(game, army.id, id));
+    return doAct(() => moveArmy(game, army.id, id));
   }
   ui.region = id;
   const mine = armiesIn(game, id, game.side);
@@ -256,7 +285,7 @@ function tapRegion(id) {
 function endSeason() {
   if (pendingEvent(game)) return showEventChoice();
   const left = armiesOf(game, game.side).filter(a => a.moves > 0).length;
-  const go = () => { closeModal(); endTurn(game); ui.armyId = null; ui.region = null; save(); render(); showSeasonReport(); };
+  const go = () => { closeModal(); endTurn(game); ui.armyId = null; ui.region = null; ui.undo = []; ui.showEnemy = true; ui.replay = false; save(); render(); showSeasonReport(); };
   if (left && !ui.confirmEnd) {
     modal(`<h2>End ${seasonName(game.turn)}?</h2><p>${left} of your armies haven't moved. Armies that stay put dig in (+${Math.round((RULES.dugIn - 1) * 100)}% defense) and rest.</p>
       <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season</button></div>`);
@@ -273,8 +302,8 @@ function onClick(e) {
   switch (act) {
     case 'pick-side': ui.startSide = el.dataset.side; return render();
     case 'pick-diff': ui.startDiff = el.dataset.diff; return render();
-    case 'new': game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now() }); ui.tab = 'map'; save(); render(); return showSeasonReport();
-    case 'continue': game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
+    case 'new': ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now() }); ui.tab = 'map'; save(); render(); return showSeasonReport();
+    case 'continue': ui.undo = []; game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
     case 'quit': closeModal(); game = null; return render();
     case 'tab': ui.tab = el.dataset.tab; ui.guideFrom = null; window.scrollTo(0, 0); return render();
     case 'end': return endSeason();
@@ -284,11 +313,15 @@ function onClick(e) {
     case 'choose': { const r = chooseEvent(game, +el.dataset.i); if (!r.ok) return toast(r.error); save(); closeModal(); render(); return showSeasonReport(); }
     case 'pick-army': { const a = armyById(game, +el.dataset.id); if (a && a.side === game.side) { ui.armyId = a.id; ui.region = a.region; render(); } return; }
     case 'goto': ui.tab = 'map'; tapRegion(el.dataset.region); return;
-    case 'attack': { closeModal(); const a = armyById(game, ui.armyId); if (a) afterAction(moveArmy(game, a.id, el.dataset.to)); return; }
-    case 'recruit': return afterAction(recruit(game, game.side, +el.dataset.id));
-    case 'raise': return afterAction(raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value));
-    case 'assign': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return afterAction(changeGeneral(game, game.side, +sel.value, el.dataset.gen)); }
-    case 'policy': { const id = el.dataset.id; const port = $('#landing-port'); return afterAction(enactPolicy(game, game.side, id, id === 'landing' && port ? port.value : undefined)); }
+    case 'attack': { closeModal(); const a = armyById(game, ui.armyId); if (a) doAct(() => moveArmy(game, a.id, el.dataset.to, { plan: el.dataset.plan })); return; }
+    case 'recruit': return doAct(() => recruit(game, game.side, +el.dataset.id));
+    case 'raise': return doAct(() => raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value));
+    case 'assign': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return doAct(() => changeGeneral(game, game.side, +sel.value, el.dataset.gen)); }
+    case 'policy': { const id = el.dataset.id; const port = $('#landing-port'); return doAct(() => enactPolicy(game, game.side, id, id === 'landing' && port ? port.value : undefined)); }
+    case 'undo': { const prev = ui.undo.pop(); if (prev) { game = deserialize(prev); ui.armyId = null; ui.region = null; save(); render(); toast('Undone.'); } return; }
+    case 'show-enemy': ui.showEnemy = true; ui.replay = true; return render();
+    case 'replay': ui.replay = false; render(); ui.replay = true; return setTimeout(render, 30);
+    case 'hide-enemy': ui.showEnemy = false; ui.replay = false; return render();
     case 'guide-open': ui.guideFrom = game ? ui.tab : 'start'; ui.tab = 'guide'; ui.guideSec = el.dataset.sec || null; closeModal(); render(); if (ui.guideSec) { const s = document.getElementById(`g-${ui.guideSec}`); if (s) s.scrollIntoView(); } return;
     case 'guide-close': ui.tab = ui.guideFrom === 'start' || !game ? 'map' : (ui.guideFrom || 'map'); ui.guideFrom = null; return render();
   }

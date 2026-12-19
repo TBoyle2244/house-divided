@@ -7,11 +7,12 @@ export const RULES = {
   maxArmies: 7,
   maxMen: 120,               // largest army one general can lead (thousands)
   upkeep: 0.4,               // $ millions per 1,000 men each season
-  baseIncome: { USA: 10, CSA: 12 },  // money from the rest of each nation, beyond the map
+  baseIncome: { USA: 13, CSA: 12 },  // money from the rest of each nation, beyond the map
   baseMen: { USA: 6, CSA: 3 },
   rest: 10,                  // spirit regained by an army that does not attack in a season
   organizerRest: 10,         // extra rest for an organizer general
   defenseEdge: 1.2,          // rifled muskets: every defender fights 20% harder
+  siegeFort: 0.5,            // share of a fort's bonus that still counts against a siege
   dugIn: 1.25,               // defense bonus for an army that stayed put last season
   homeGround: 1.15,          // Confederate armies defend their own land 15% harder
   winterAttack: 0.8,         // attackers fight at 80% in winter
@@ -34,8 +35,8 @@ export const RULES = {
   erode: 2,                  // a garrison on conquered land with no friendly army in or next to it loses this much (k) a season
   occupiedIncome: 0.25,      // share of a conquered region's income the new owner gets (and no recruits)
   capture: { normal: 0.5, key: 3, capital: 15 },
-  weariness: { from: 4, USA: 1, CSA: 1 }, // will lost each season once the war drags on
-  election: { turn: 14, need: 45 },
+  weariness: { from: 4, USA: 0.25, CSA: 1 }, // will lost each season once the war drags on
+  election: { turn: 14, need: 42 },
   lastTurn: 16,
   keysToWin: 4,
   start: {

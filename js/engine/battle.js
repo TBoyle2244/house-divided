@@ -10,43 +10,77 @@ const star = r => RULES.attack.base + r * RULES.attack.perStar;
 const gunboat = (state, side, region) => (side === 'USA' && state.flags.gunboats && REGIONS[region].river ? RULES.gunboats.bonus : 1);
 const best = (armies, kind) => armies.map(a => a.gen).sort((x, y) => genRating(y, kind) - genRating(x, kind))[0] || null;
 
+// Battle plans. The attacker picks one; each changes strength, luck and losses.
+export const PLANS = {
+  frontal: { name: 'Frontal assault', luck: [0.75, 1.25], aLoss: 1.2, dLoss: 1,
+    what: 'Straight at them. Normal odds and luck, but the attacker loses 20% more men.' },
+  flank: { name: 'Flank march', luck: [0.6, 1.4], aLoss: 0.9, dLoss: 1,
+    what: 'March around their side. +5% strength, and 5% more for each point your general\'s attack beats their general\'s defense (5% less for each point below). Luck swings much wider.' },
+  siege: { name: 'Siege', luck: [0.85, 1.15], aLoss: 0.6, dLoss: 0.6, spirit: 10,
+    what: 'Dig trenches and starve them out. Only against forts or a dug-in enemy. Forts count half and digging in doesn\'t help them. Steady luck and fewer losses for both sides, but trench life costs your army 10 spirit, win or lose.' },
+};
+export const planAllowed = (state, defenders, region, plan) =>
+  plan !== 'siege' || (REGIONS[region].fort || 1) > 1 || defenders.some(d => d.dug);
+
+function flankBonus(attackers, defenders) {
+  const a = genRating(best(attackers, 'atk'), 'atk'), d = genRating(best(defenders, 'def'), 'def');
+  return 1.05 + 0.05 * (a - d);
+}
+
 // Strength before luck, so the game (and the computer) can show odds.
-export function attackPower(state, attackers, region) {
+export function attackPower(state, attackers, region, plan = 'frontal', defenders = null) {
   if (!attackers.length) return 0;
   const gen = best(attackers, 'atk');
   let p = 0;
   for (const a of attackers) p += a.men * moraleF(a.morale);
   p *= star(genRating(gen, 'atk')) * gunboat(state, attackers[0].side, region);
   if (isWinter(state.turn)) p *= RULES.winterAttack;
+  if (plan === 'flank') p *= flankBonus(attackers, defenders || defendersAt(state, region, enemyOf(attackers[0].side)));
   return p;
 }
-export function defensePower(state, defenders, region) {
+export function defensePower(state, defenders, region, plan = 'frontal') {
   if (!defenders.length) return 0;
   const gen = best(defenders, 'def');
+  const siege = plan === 'siege';
   let p = 0;
-  for (const a of defenders) p += a.men * moraleF(a.morale) * (a.dug ? RULES.dugIn : 1);
+  for (const a of defenders) p += a.men * moraleF(a.morale) * (a.dug && !siege ? RULES.dugIn : 1);
   const home = defenders[0].side === 'CSA' && REGIONS[region].owner === 'CSA' ? RULES.homeGround : 1;
-  return p * RULES.defenseEdge * star(genRating(gen, 'def')) * (REGIONS[region].fort || 1) * home * gunboat(state, defenders[0].side, region);
+  const fort = REGIONS[region].fort || 1;
+  return p * RULES.defenseEdge * star(genRating(gen, 'def')) * (siege ? 1 + (fort - 1) * RULES.siegeFort : fort) * home * gunboat(state, defenders[0].side, region);
 }
-export function odds(state, attackers, region) {
-  const d = defensePower(state, defendersAt(state, region, enemyOf(attackers[0].side)), region);
-  return d ? attackPower(state, attackers, region) / d : 99;
+export function odds(state, attackers, region, plan = 'frontal') {
+  const defenders = defendersAt(state, region, enemyOf(attackers[0].side));
+  const d = defensePower(state, defenders, region, plan);
+  return d ? attackPower(state, attackers, region, plan, defenders) / d : 99;
+}
+// Chance to win with a plan, or null if the plan can't be used here.
+export function planChance(state, attackers, region, plan = 'frontal') {
+  const defenders = defendersAt(state, region, enemyOf(attackers[0].side));
+  if (!planAllowed(state, defenders, region, plan)) return null;
+  return winChance(odds(state, attackers, region, plan), ...PLANS[plan].luck);
+}
+export function bestPlan(state, attackers, region) {
+  let best = 'frontal', bc = -1;
+  for (const p of Object.keys(PLANS)) { const c = planChance(state, attackers, region, p); if (c !== null && c > bc + 0.02) { bc = c; best = p; } }
+  return best;
 }
 
 // Fight a battle. attackers all start in one region and attack the next one.
-export function fight(state, attackers, region) {
+export function fight(state, attackers, region, plan = 'frontal') {
   const side = attackers[0].side, foe = enemyOf(side);
   const from = attackers[0].region;
   const defenders = defendersAt(state, region, foe);
-  const A = attackPower(state, attackers, region) * between(state, 0.75, 1.25);
-  const D = defensePower(state, defenders, region) * between(state, 0.75, 1.25);
+  if (!planAllowed(state, defenders, region, plan)) plan = 'frontal';
+  const P = PLANS[plan];
+  const A = attackPower(state, attackers, region, plan, defenders) * between(state, ...P.luck);
+  const D = defensePower(state, defenders, region, plan) * between(state, ...P.luck);
   const ratio = A / D;
   const won = ratio > 1;
   const decisive = ratio > 1.6 || ratio < 1 / 1.6;
   const lossFrac = () => between(state, 0.12, 0.2) + (decisive ? 0.08 : 0);
   const winFrac = () => between(state, 0.06, 0.11);
-  const aFrac = won ? winFrac() : lossFrac();
-  const dFrac = won ? lossFrac() : winFrac();
+  const aFrac = (won ? winFrac() : lossFrac()) * P.aLoss;
+  const dFrac = (won ? lossFrac() : winFrac()) * P.dLoss;
   let aLoss = 0, dLoss = 0;
   for (const a of attackers) { const l = Math.round(a.men * aFrac * 10) / 10; a.men = Math.round((a.men - l) * 10) / 10; aLoss += l; }
   for (const a of defenders) { const l = Math.round(a.men * dFrac * 10) / 10; a.men = Math.round((a.men - l) * 10) / 10; dLoss += l; }
@@ -56,6 +90,7 @@ export function fight(state, attackers, region) {
   const winSide = won ? side : foe, loseSide = won ? foe : side;
   for (const a of winners) a.morale = clamp(a.morale + 5, 0, 100);
   for (const a of losers) a.morale = clamp(a.morale - (decisive ? 25 : 15), 10, 100);
+  if (P.spirit) for (const a of attackers) a.morale = clamp(a.morale - P.spirit, 10, 100);
 
   const skirmish = !!(defenders[0] && defenders[0].garrison);
   const size = aLoss + dLoss;
@@ -71,7 +106,7 @@ export function fight(state, attackers, region) {
 
   const name = skirmish ? `Skirmish at ${REGIONS[region].name}` : REGIONS[region].battle;
   const report = {
-    turn: state.turn, region, name, skirmish, attacker: side, winner: winSide, decisive,
+    turn: state.turn, region, from, name, skirmish, plan, attacker: side, winner: winSide, decisive,
     aGen: genName(best(attackers, 'atk')), dGen: genName(best(defenders, 'def')),
     aMen: Math.round(attackers.reduce((t, a) => t + a.men, 0) + aLoss), dMen: Math.round(defenders.reduce((t, a) => t + a.men, 0) + dLoss),
     aLoss, dLoss, notes: [],
@@ -119,10 +154,10 @@ export function fight(state, attackers, region) {
 
 
 // Chance the attacker wins, from the same luck range the battle uses.
-export function winChance(r) {
+export function winChance(r, lo = 0.75, hi = 1.25) {
   let w = 0, n = 0;
   for (let i = 0; i < 25; i++) for (let j = 0; j < 25; j++) {
-    const a = 0.75 + (i + 0.5) / 50, d = 0.75 + (j + 0.5) / 50;
+    const a = lo + (hi - lo) * (i + 0.5) / 25, d = lo + (hi - lo) * (j + 0.5) / 25;
     n++; if (r * a / d > 1) w++;
   }
   return w / n;

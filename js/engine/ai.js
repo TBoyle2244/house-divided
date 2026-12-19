@@ -3,8 +3,8 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { defendersAt, armiesIn, armiesOf, enemyOf, pool, menOf } from './state.js';
-import { attackPower, defensePower } from './battle.js';
-import { moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus } from './actions.js';
+import { attackPower, defensePower, odds, bestPlan } from './battle.js';
+import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus } from './actions.js';
 import { checkVictory } from './victory.js';
 import { suppliedSet } from './supply.js';
 
@@ -110,7 +110,7 @@ function moves(state, side) {
         let sc;
         const en = defendersAt(state, n, foe);
         if (en.length) {
-          const o = attackPower(state, group, n) / defensePower(state, en, n);
+          const o = odds(state, group, n, bestPlan(state, group, n));
           const want = REGIONS[n].capital || REGIONS[n].key ? bar - 0.1 : bar;
           if (o < want) continue;
           sc = 12 + 15 * (Math.min(o, 2.5) - 1) + value(n) * aim(n) - leaving;
@@ -132,11 +132,33 @@ function moves(state, side) {
   }
 }
 
+// Use the railroads to rush an idle army to the objective that needs it most.
+function rails(state, side) {
+  if (state.sides[side].orders < 1) return;
+  const needy = Object.keys(REGIONS).filter(r => state.owner[r] === side && (REGIONS[r].key || REGIONS[r].capital))
+    .map(r => [r, need(state, side, r)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  for (const [r] of needy) {
+    const helpers = armiesOf(state, side).filter(a => a.region !== r && !neighbors(r).includes(a.region) && !threat(state, side, a.region) && railTargets(state, a).includes(r))
+      .sort((x, y) => y.men - x.men);
+    if (helpers.length) { railMove(state, helpers[0].id, r); return; }
+  }
+  // Otherwise ship a quiet army toward the front.
+  const dist = distances(state, side);
+  const quiet = armiesOf(state, side).filter(a => !threat(state, side, a.region) && need(state, side, a.region) === 0)
+    .sort((x, y) => y.men - x.men);
+  for (const a of quiet) {
+    const here = dist[a.region] ?? 9;
+    const best = railTargets(state, a).filter(r => (dist[r] ?? 9) <= here - 2).sort((x, y) => (dist[x] ?? 9) - (dist[y] ?? 9))[0];
+    if (best) { railMove(state, a.id, best); return; }
+  }
+}
+
 export function aiTurn(state, side) {
   if (state.over) return;
   policies(state, side);
   generals(state, side);
   build(state, side);
+  rails(state, side);
   moves(state, side);
 }
 

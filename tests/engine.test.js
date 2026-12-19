@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, endTurn, chooseEvent, income, upkeep } from '../js/engine/turn.js';
 import { seasonName, armiesIn, armiesOf, keysHeld } from '../js/engine/state.js';
-import { moveArmy, recruit, enactPolicy, policyStatus, raiseArmy, changeGeneral } from '../js/engine/actions.js';
-import { fight } from '../js/engine/battle.js';
+import { railTargets, railMove, moveArmy, recruit, enactPolicy, policyStatus, raiseArmy, changeGeneral } from '../js/engine/actions.js';
+import { fight, planChance, PLANS } from '../js/engine/battle.js';
 import { finalVerdict, checkVictory } from '../js/engine/victory.js';
 import { isSupplied } from '../js/engine/supply.js';
 import { serialize, deserialize } from '../js/engine/save.js';
@@ -191,4 +191,49 @@ test('saves load back, and old saves get new fields', () => {
   const old = JSON.parse(serialize(s)); delete old.garrison; delete old.flags;
   const fixed = deserialize(JSON.stringify(old));
   assert.ok(fixed.garrison.RIC > 0 && fixed.flags);
+});
+
+test('battle plans: siege only against forts or dug-in armies; flank rewards good generals', () => {
+  const s = game();
+  const u = armiesIn(s, 'WAS', 'USA')[0];
+  const csa = armiesIn(s, 'NVA', 'CSA')[0];
+  csa.dug = false;
+  assert.equal(planChance(s, [u], 'NVA', 'siege'), null);
+  csa.dug = true;
+  assert.ok(planChance(s, [u], 'NVA', 'siege') > 0);
+  const weak = planChance(s, [u], 'NVA', 'flank');
+  s.gens.grant.status = 'army'; u.gen = 'grant';
+  assert.ok(planChance(s, [u], 'NVA', 'flank') > weak);
+  for (const id of Object.keys(PLANS)) assert.ok(PLANS[id].name && PLANS[id].what);
+});
+
+test('a siege costs the attacker spirit and is recorded on the report', () => {
+  const s = game();
+  const u = armiesIn(s, 'WAS', 'USA')[0]; u.men = 80; u.morale = 90;
+  armiesIn(s, 'NVA', 'CSA')[0].dug = true;
+  const r = fight(s, [u], 'NVA', 'siege');
+  assert.equal(r.plan, 'siege');
+  assert.ok(u.morale < 95);
+});
+
+test('railroads: a fresh army rides its own lines for 1 order, not through enemies', () => {
+  const s = game();
+  const a = armiesIn(s, 'OHI', 'USA')[0];
+  const t = railTargets(s, a);
+  assert.ok(t.includes('WAS') && t.includes('CAI') && t.includes('KY'));
+  assert.ok(!t.includes('NSH'), 'Nashville is Confederate');
+  assert.ok(railMove(s, a.id, 'WAS').ok);
+  assert.equal(a.region, 'WAS'); assert.equal(a.moves, 0);
+  assert.equal(s.sides.USA.orders, RULES.orders - 1);
+  assert.equal(railMove(s, a.id, 'PHL').ok, false, 'already moved');
+  const b = armiesIn(s, 'CAI', 'USA')[0];
+  assert.ok(moveArmy(s, b.id, 'KY').ok);
+  assert.equal(railTargets(s, b).length, 0, 'an army that moved cannot take the train');
+});
+
+test('the enemy\'s moves are recorded for the map arrows', () => {
+  const s = game();
+  nextSeason(s);
+  assert.ok(Array.isArray(s.enemyMoves));
+  for (const m of s.enemyMoves) assert.ok(REGIONS[m.from] && REGIONS[m.to] && m.side === 'CSA');
 });

@@ -1,4 +1,4 @@
-import { REGIONS, EDGES } from '../data/regions.js';
+import { REGIONS, EDGES, RAILS } from '../data/regions.js';
 
 const SHORT = {
   PHL: 'Penn.', OHI: 'Ohio', CAI: 'Illinois', MO: 'Missouri', KY: 'Kentucky', WVA: 'W. Va.', MD: 'Maryland', WAS: 'Washington',
@@ -9,17 +9,22 @@ const SHORT = {
 export const shortName = id => SHORT[id] || REGIONS[id].name;
 
 // targets: { regionId: { kind, chance } } for the selected army's possible moves.
-export function mapSVG(state, { selected = null, from = null, targets = {} } = {}) {
+export function mapSVG(state, { selected = null, from = null, targets = {}, arrows = [], replay = false } = {}) {
   const out = ['<svg class="map" viewBox="0 0 380 410" role="img" aria-label="War map">'];
+  out.push('<defs><marker id="ah-USA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1f3a75"/></marker><marker id="ah-CSA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9b2d20"/></marker></defs>');
   out.push('<text x="372" y="404" font-size="9" text-anchor="end" fill="#6d5c49">Atlantic Ocean →</text><text x="120" y="404" font-size="9" fill="#6d5c49">Gulf of Mexico</text>');
   for (const [a, b] of EDGES) {
     const A = REGIONS[a], B = REGIONS[b];
     const go = from && ((a === from && targets[b]) || (b === from && targets[a]));
     out.push(`<line class="edge${go ? ' go' : ''}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`);
   }
+  for (const [a, b] of RAILS) {
+    const A = REGIONS[a], B = REGIONS[b];
+    out.push(`<line class="rail" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`);
+  }
   for (const [id, R] of Object.entries(REGIONS)) {
     const own = state.owner[id];
-    const cls = ['node', own, id === selected ? 'sel' : '', targets[id] ? 'target' : ''].join(' ');
+    const cls = ['node', own, id === selected ? 'sel' : '', targets[id] ? (targets[id].kind === 'rail' ? 'target rail-t' : 'target') : ''].join(' ');
     out.push(`<g data-region="${id}">`);
     if (R.key || R.capital) out.push(`<circle class="key" cx="${R.x}" cy="${R.y}" r="${R.capital ? 19 : 17}"/>`);
     out.push(`<circle class="${cls}" cx="${R.x}" cy="${R.y}" r="13"/>`);
@@ -28,6 +33,7 @@ export function mapSVG(state, { selected = null, from = null, targets = {} } = {
     out.push(`<text class="lbl" x="${R.x}" y="${R.y + 25}">${shortName(id)}</text>`);
     const t = targets[id];
     if (t && t.chance !== undefined) out.push(`<text class="odds" x="${R.x}" y="${R.y - 24}">${Math.round(t.chance * 100)}%</text>`);
+    if (t && t.kind === 'rail') out.push(`<text class="odds railt" x="${R.x}" y="${R.y - 24}">by rail</text>`);
     out.push('</g>');
   }
   // Army chips: one per side per region, total men.
@@ -43,6 +49,15 @@ export function mapSVG(state, { selected = null, from = null, targets = {} } = {
       out.push(`<g class="chip ${s}${done ? ' done' : ''}" data-region="${id}"><rect x="${x}" y="${y}" width="30" height="13" rx="2"/><text x="${x + 15}" y="${y + 10}">${list.length > 1 ? list.length + '×' : ''}${men}k</text></g>`);
     });
   }
+  // The enemy's moves last season, as arrows (dashed = by rail).
+  arrows.forEach((m, i) => {
+    const A = REGIONS[m.from], B = REGIONS[m.to];
+    if (!A || !B) return;
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
+    const x1 = A.x + dx / len * 14, y1 = A.y + dy / len * 14, x2 = B.x - dx / len * 16, y2 = B.y - dy / len * 16;
+    const style = replay ? ` style="animation-delay:${i * 0.7}s"` : '';
+    out.push(`<line class="arrow ${m.side}${m.kind === 'rail' ? ' byrail' : ''}${replay ? ' replay' : ''}"${style} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ah-${m.side})"/>`);
+  });
   out.push('</svg>');
   return out.join('');
 }

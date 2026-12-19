@@ -25,7 +25,7 @@ export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now()
     },
     blockade: S.blockade, recognition: S.recognition, recognized: false,
     flags: {}, lastWin: { USA: -9, CSA: -9 },
-    log: [], reports: [], pending: [], over: null, history: [],
+    log: [], reports: [], pending: [], over: null, history: [], moves: [], enemyMoves: [],
   };
   for (const id of Object.keys(REGIONS)) { state.owner[id] = REGIONS[id].owner; state.garrison[id] = baseGarrison(id); }
   for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = { status: g.from <= 0 ? 'pool' : 'future' };

@@ -18,7 +18,7 @@ test('guide numbers match the rules', () => {
 
 test('every policy and feature is in the guide', () => {
   for (const p of Object.values(POLICIES)) assert.ok(text.includes(p.name), p.name);
-  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty']) {
+  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege']) {
     assert.ok(text.includes(w) || GUIDE.some(s => s.title.includes(w)), w);
   }
 });

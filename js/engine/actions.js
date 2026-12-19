@@ -1,8 +1,8 @@
-import { REGIONS, adjacent } from '../data/regions.js';
+import { REGIONS, adjacent, railNeighbors } from '../data/regions.js';
 import { GENERALS, NEW_ARMY_NAMES } from '../data/generals.js';
 import { RULES } from './rules.js';
-import { defendersAt, armyById, armiesIn, armiesOf, addArmy, addWill, enemyOf, pool, log, clamp, SIDE_NAME, genName } from './state.js';
-import { fight } from './battle.js';
+import { defendersAt, movesFor, armyById, armiesIn, armiesOf, addArmy, addWill, enemyOf, pool, log, clamp, SIDE_NAME, genName } from './state.js';
+import { fight, bestPlan } from './battle.js';
 import { capture } from './capture.js';
 import { isSupplied } from './supply.js';
 
@@ -10,7 +10,7 @@ const fail = error => ({ ok: false, error });
 
 // Move an army to a neighboring region. Into an enemy army, it attacks with every
 // friendly army in the same region that can still move.
-export function moveArmy(state, armyId, to, { together = true } = {}) {
+export function moveArmy(state, armyId, to, { together = true, plan = null } = {}) {
   const army = armyById(state, armyId);
   if (!army) return fail('No such army.');
   if (state.over) return fail('The war is over.');
@@ -22,14 +22,45 @@ export function moveArmy(state, armyId, to, { together = true } = {}) {
   if (enemies.length) {
     const group = together ? armiesIn(state, army.region, side).filter(a => a.moves > 0) : [army];
     for (const a of group) a.moves--;
-    const report = fight(state, group, to);
+    (state.moves = state.moves || []).push({ side, from: army.region, to, kind: 'attack', men: Math.round(group.reduce((t, a) => t + a.men, 0)) });
+    const report = fight(state, group, to, plan || bestPlan(state, group, to));
     return { ok: true, report };
   }
   army.moves--;
+  (state.moves = state.moves || []).push({ side, from: army.region, to, kind: state.owner[to] === side ? 'move' : 'take', men: Math.round(army.men) });
   army.region = to;
   army.moved = true;
   army.dug = false;
   if (state.owner[to] !== side) capture(state, to, side, [army]);
+  return { ok: true };
+}
+
+// Railroads: an army that hasn't moved rides your own rail lines as far as they go
+// through your own regions with no enemy army in them. Uses its move and 1 order.
+export function railTargets(state, army) {
+  if (!army || army.moves < movesFor(army) || army.moved) return [];
+  const side = army.side, foe = enemyOf(side);
+  const ok = r => state.owner[r] === side && !armiesIn(state, r, foe).length;
+  if (!ok(army.region)) return [];
+  const seen = new Set([army.region]), q = [army.region], out = [];
+  while (q.length) {
+    const r = q.shift();
+    for (const n of railNeighbors(r)) if (!seen.has(n) && ok(n)) { seen.add(n); q.push(n); out.push(n); }
+  }
+  return out;
+}
+export function railMove(state, armyId, to) {
+  const army = armyById(state, armyId);
+  if (!army) return fail('No such army.');
+  const s = state.sides[army.side];
+  if (s.orders < 1) return fail('No government orders left this season.');
+  if (army.moved || army.moves < movesFor(army)) return fail('Only an army that has not moved this season can take the train.');
+  if (!railTargets(state, army).includes(to)) return fail(`No rail line of yours runs from ${REGIONS[army.region].name} to ${REGIONS[to].name}.`);
+  s.orders--;
+  const from = army.region;
+  army.region = to; army.moves = 0; army.moved = true; army.dug = false;
+  (state.moves = state.moves || []).push({ side: army.side, from, to, kind: 'rail', men: Math.round(army.men) });
+  log(state, `${army.name} rides the rails from ${REGIONS[from].name} to ${REGIONS[to].name}.`);
   return { ok: true };
 }
 
@@ -149,7 +180,7 @@ function landing(state, region) {
   army.morale = 70;
   log(state, `Union: naval landing at ${REGIONS[region].name} under ${genName(gen)}.`, 'policy');
   if (armiesIn(state, region, 'CSA').length) {
-    const report = fight(state, [army], region);
+    const report = fight(state, [army], region, bestPlan(state, [army], region));
     if (army.region === 'SEA') army.region = state.owner.PEN === 'USA' ? 'PEN' : 'WAS';
     army.moves = 0;
     return { ok: true, report, army };

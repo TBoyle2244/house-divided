@@ -130,7 +130,10 @@ export function endTurn(state) {
   if (state.pending.length) return state;
   const ai = SIDES.find(s => isAI(state, s));
   const before = state.reports.length;
+  state.moves = [];
   aiTurn(state, ai);
+  state.enemyMoves = state.moves;
+  state.moves = [];
   state.aiReports = state.reports.slice(before);
   if (checkVictory(state)) return state;
   for (const side of SIDES) upkeepSide(state, side);
