@@ -34,8 +34,10 @@ export const RULES = {
   occupied: 0.2,             // will lost each season for every home region the enemy holds
   erode: 2,                  // a garrison on conquered land with no friendly army in or next to it loses this much (k) a season
   occupiedIncome: 0.25,      // share of a conquered region's income the new owner gets (and no recruits)
+  generals: { winsToGrow: 3, max: 5, wound: 0.06, killed: 0.02, woundSeasons: 1, politicalIdle: 0.5 },
+  vision: { army: 2, cavalry: 3, region: 1 }, // how many regions away you can see enemy armies
   capture: { normal: 0.5, key: 3, capital: 15 },
-  weariness: { from: 4, USA: 0.25, CSA: 1 }, // will lost each season once the war drags on
+  weariness: { from: 4, USA: 0.25, CSA: 0.5 }, // will lost each season once the war drags on
   election: { turn: 14, need: 42 },
   lastTurn: 16,
   keysToWin: 4,

@@ -6,6 +6,6 @@ export function deserialize(text) {
   const saved = JSON.parse(text);
   const base = newGame({ side: saved.side, difficulty: saved.difficulty, seed: 1 });
   for (const k of Object.keys(base)) if (saved[k] === undefined) saved[k] = base[k];
-  for (const id of Object.keys(base.gens)) if (!saved.gens[id]) saved.gens[id] = base.gens[id];
+  for (const id of Object.keys(base.gens)) saved.gens[id] = { ...base.gens[id], ...(saved.gens[id] || {}) };
   return saved;
 }

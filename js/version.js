@@ -1,6 +1,7 @@
 // Bump VERSION with every release and add a line at the top of CHANGELOG.
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const CHANGELOG = [
+  { v: '0.3.0', date: '2026-12-19', text: 'Fog of war and cavalry scouts; generals learn, get wounded and can be killed; political generals; 8 new real events, 7 of them decisions.' },
   { v: '0.2.0', date: '2026-12-19', text: 'Battle plans (frontal assault, flank march, siege) with a battle animation; railroads; enemy moves shown as arrows; Undo.' },
   { v: '0.1.0', date: '2026-12-19', text: 'First playable version: lead the Union or the Confederacy from Fort Sumter to spring 1865.' },
 ];

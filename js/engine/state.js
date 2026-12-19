@@ -14,10 +14,10 @@ export function seasonName(turn) {
 }
 export const isWinter = turn => turn % 4 === 3;
 
-export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now() } = {}) {
+export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now(), fog = true } = {}) {
   const S = RULES.start;
   const state = {
-    v: 1, side, difficulty, turn: 0, rng: seed >>> 0, nextId: 1,
+    v: 1, side, difficulty, fog, turn: 0, rng: seed >>> 0, nextId: 1,
     owner: {}, garrison: {}, armies: [], gens: {},
     sides: {
       USA: { ...S.USA, orders: RULES.orders, raised: 0 },
@@ -28,7 +28,7 @@ export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now()
     log: [], reports: [], pending: [], over: null, history: [], moves: [], enemyMoves: [],
   };
   for (const id of Object.keys(REGIONS)) { state.owner[id] = REGIONS[id].owner; state.garrison[id] = baseGarrison(id); }
-  for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = { status: g.from <= 0 ? 'pool' : 'future' };
+  for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = newGen(g);
   for (const a of START_ARMIES) addArmy(state, a.side, a.name, a.region, a.men, a.gen);
   return state;
 }
@@ -46,7 +46,9 @@ export const armiesOf = (state, side) => state.armies.filter(a => a.side === sid
 export const menOf = (state, side) => Math.round(armiesOf(state, side).reduce((t, a) => t + a.men, 0));
 export const regionsOf = (state, side) => Object.keys(state.owner).filter(id => state.owner[id] === side);
 export const keysHeld = (state, side) => KEYS.filter(id => state.owner[id] === side);
-export const genRating = (gen, kind) => (gen ? GENERALS[gen][kind] : 1);
+export const newGen = g => ({ status: g.from <= 0 ? 'pool' : 'future', wins: 0, atk: 0, def: 0, back: 0 });
+// A general's rating: the game's base rating plus what he has learned in battle.
+export const genRating = (gen, kind, state) => (gen ? Math.min(5, GENERALS[gen][kind] + ((state && state.gens[gen] && state.gens[gen][kind]) || 0)) : 1);
 export const genName = gen => (gen ? GENERALS[gen].name : 'No commander');
 export const pool = (state, side) => Object.keys(state.gens).filter(id => state.gens[id].status === 'pool' && GENERALS[id].side === side);
 export const movesFor = army => (army.gen && GENERALS[army.gen].trait === 'fast' ? 2 : 1);

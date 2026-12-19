@@ -143,3 +143,5 @@ select { font: inherit; font-size: 15px; max-width: 100%; padding: 6px; border-r
 @keyframes fall { to { opacity: .12; transform: scale(.6); } }
 @keyframes puff { 0% { opacity: 0; transform: scale(.4); } 30% { opacity: .9; } 100% { opacity: 0; transform: scale(2.2); } }
 @media (prefers-reduced-motion: reduce) { .field *, .map .arrow.replay { animation: none !important; opacity: 1; } .field i.lost { opacity: .12; } }
+.map .fog { fill: url(#hatch); pointer-events: none; }
+.tag.pol { background: #efe1b8; } .tag.cav { background: #d9e3f5; }

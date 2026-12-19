@@ -11,14 +11,14 @@ const text = JSON.stringify(GUIDE) + JSON.stringify(FAQ);
 test('guide numbers match the rules', () => {
   for (const s of [`$${RULES.recruit.cost} million`, `${RULES.recruit.men}k`, `$${RULES.raise.cost} million`, `${RULES.maxMen}k`, `${RULES.maxArmies} armies`,
     `${RULES.orders} government orders`, `$${RULES.upkeep} million`, `${RULES.garrison.capital}k`, `${RULES.occupy.normal}k`, `under ${RULES.election.need}`,
-    `${RULES.keysToWin} of the 7`, `${Math.round(RULES.winterAttack * 100)}%`, `+${Math.round((RULES.dugIn - 1) * 100)}%`]) {
+    `${RULES.keysToWin} of the 7`, `${Math.round(RULES.winterAttack * 100)}%`, `+${Math.round((RULES.dugIn - 1) * 100)}%`, `${RULES.generals.politicalIdle} will`, `${Math.round(RULES.generals.wound * 100)}% chance`]) {
     assert.ok(text.includes(s), `guide should mention ${s}`);
   }
 });
 
 test('every policy and feature is in the guide', () => {
   for (const p of Object.values(POLICIES)) assert.ok(text.includes(p.name), p.name);
-  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege']) {
+  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband']) {
     assert.ok(text.includes(w) || GUIDE.some(s => s.title.includes(w)), w);
   }
 });

@@ -1,14 +1,14 @@
 import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES } from './rules.js';
-import { between } from './rng.js';
-import { defendersAt, armiesIn, genRating, genName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME } from './state.js';
+import { between, rand } from './rng.js';
+import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME } from './state.js';
 import { capture } from './capture.js';
 
 const moraleF = m => 0.5 + m / 200;
 const star = r => RULES.attack.base + r * RULES.attack.perStar;
 const gunboat = (state, side, region) => (side === 'USA' && state.flags.gunboats && REGIONS[region].river ? RULES.gunboats.bonus : 1);
-const best = (armies, kind) => armies.map(a => a.gen).sort((x, y) => genRating(y, kind) - genRating(x, kind))[0] || null;
+const bestOf = (state, armies, kind) => armies.map(a => a.gen).sort((x, y) => genRating(y, kind, state) - genRating(x, kind, state))[0] || null;
 
 // Battle plans. The attacker picks one; each changes strength, luck and losses.
 export const PLANS = {
@@ -22,31 +22,31 @@ export const PLANS = {
 export const planAllowed = (state, defenders, region, plan) =>
   plan !== 'siege' || (REGIONS[region].fort || 1) > 1 || defenders.some(d => d.dug);
 
-function flankBonus(attackers, defenders) {
-  const a = genRating(best(attackers, 'atk'), 'atk'), d = genRating(best(defenders, 'def'), 'def');
+function flankBonus(state, attackers, defenders) {
+  const a = genRating(bestOf(state, attackers, 'atk'), 'atk', state), d = genRating(bestOf(state, defenders, 'def'), 'def', state);
   return 1.05 + 0.05 * (a - d);
 }
 
 // Strength before luck, so the game (and the computer) can show odds.
 export function attackPower(state, attackers, region, plan = 'frontal', defenders = null) {
   if (!attackers.length) return 0;
-  const gen = best(attackers, 'atk');
+  const gen = bestOf(state, attackers, 'atk');
   let p = 0;
   for (const a of attackers) p += a.men * moraleF(a.morale);
-  p *= star(genRating(gen, 'atk')) * gunboat(state, attackers[0].side, region);
+  p *= star(genRating(gen, 'atk', state)) * gunboat(state, attackers[0].side, region);
   if (isWinter(state.turn)) p *= RULES.winterAttack;
-  if (plan === 'flank') p *= flankBonus(attackers, defenders || defendersAt(state, region, enemyOf(attackers[0].side)));
+  if (plan === 'flank') p *= flankBonus(state, attackers, defenders || defendersAt(state, region, enemyOf(attackers[0].side)));
   return p;
 }
 export function defensePower(state, defenders, region, plan = 'frontal') {
   if (!defenders.length) return 0;
-  const gen = best(defenders, 'def');
+  const gen = bestOf(state, defenders, 'def');
   const siege = plan === 'siege';
   let p = 0;
   for (const a of defenders) p += a.men * moraleF(a.morale) * (a.dug && !siege ? RULES.dugIn : 1);
   const home = defenders[0].side === 'CSA' && REGIONS[region].owner === 'CSA' ? RULES.homeGround : 1;
   const fort = REGIONS[region].fort || 1;
-  return p * RULES.defenseEdge * star(genRating(gen, 'def')) * (siege ? 1 + (fort - 1) * RULES.siegeFort : fort) * home * gunboat(state, defenders[0].side, region);
+  return p * RULES.defenseEdge * star(genRating(gen, 'def', state)) * (siege ? 1 + (fort - 1) * RULES.siegeFort : fort) * home * gunboat(state, defenders[0].side, region);
 }
 export function odds(state, attackers, region, plan = 'frontal') {
   const defenders = defendersAt(state, region, enemyOf(attackers[0].side));
@@ -107,18 +107,47 @@ export function fight(state, attackers, region, plan = 'frontal') {
   const name = skirmish ? `Skirmish at ${REGIONS[region].name}` : REGIONS[region].battle;
   const report = {
     turn: state.turn, region, from, name, skirmish, plan, attacker: side, winner: winSide, decisive,
-    aGen: genName(best(attackers, 'atk')), dGen: genName(best(defenders, 'def')),
+    aGen: genName(bestOf(state, attackers, 'atk')), dGen: genName(bestOf(state, defenders, 'def')),
     aMen: Math.round(attackers.reduce((t, a) => t + a.men, 0) + aLoss), dMen: Math.round(defenders.reduce((t, a) => t + a.men, 0) + dLoss),
     aLoss, dLoss, notes: [],
   };
 
   // Real deaths: a general fighting in the season he really died meets the same fate.
+  // Otherwise, in a real battle, any general can be wounded or killed.
+  const G = RULES.generals;
   for (const a of [...attackers, ...defenders]) {
-    const f = a.gen && GENERALS[a.gen].fate;
+    if (!a.gen || a.garrison) continue;
+    const f = GENERALS[a.gen].fate, name = GENERALS[a.gen].name;
     if (f && f.turn === state.turn) {
       state.gens[a.gen].status = 'dead';
       report.notes.push(f.text);
       a.gen = null;
+      continue;
+    }
+    if (skirmish) continue;
+    const roll = rand(state);
+    if (roll < G.killed) {
+      state.gens[a.gen].status = 'dead';
+      report.notes.push(`${name} is killed in the fighting. (What-if)`);
+      a.gen = null;
+    } else if (roll < G.killed + G.wound) {
+      state.gens[a.gen].status = 'wounded';
+      state.gens[a.gen].back = state.turn + 1 + G.woundSeasons;
+      report.notes.push(`${name} is wounded and will be out until ${seasonName(state.gens[a.gen].back)}. Pick a new commander. (What-if)`);
+      a.gen = null;
+    }
+  }
+  // Victories teach: every few wins, the winning commander gets better.
+  const lead = won ? bestOf(state, attackers, 'atk') : bestOf(state, defenders, 'def');
+  if (lead && !skirmish && state.gens[lead].status === 'army') {
+    const g = state.gens[lead];
+    g.wins = (g.wins || 0) + 1;
+    if (g.wins % G.winsToGrow === 0) {
+      const kind = genRating(lead, 'atk', state) <= genRating(lead, 'def', state) && genRating(lead, 'atk', state) < G.max ? 'atk' : 'def';
+      if (genRating(lead, kind, state) < G.max) {
+        g[kind] = (g[kind] || 0) + 1;
+        report.notes.push(`${GENERALS[lead].name} learns from victory: ${kind === 'atk' ? 'attack' : 'defense'} now ${genRating(lead, kind, state)}.`);
+      }
     }
   }
 

@@ -52,6 +52,12 @@ export function beginTurn(state) {
       if (state.turn > 0) state.news.push({ title: `${g.name} is ready to command`, text: `${g.note || 'A new general'} Assign him from the Government tab.`, side: g.side });
     }
   }
+  for (const [id, g] of Object.entries(state.gens)) {
+    if (g.status === 'wounded' && g.back <= state.turn) {
+      g.status = 'pool';
+      state.news.push({ title: `${GENERALS[id].name} is back from his wound`, text: 'Give him a command from the Government tab.', side: GENERALS[id].side });
+    }
+  }
   for (const s of SIDES) state.sides[s].orders = RULES.orders;
   for (const a of state.armies) { a.moves = movesFor(a); a.fought = false; a.moved = false; }
   for (const e of EVENTS.filter(e => e.turn === state.turn)) {
@@ -120,6 +126,9 @@ function upkeepSide(state, side) {
     if (isWinter(state.turn)) a.men = Math.round(a.men * (1 - RULES.winterLoss) * 10) / 10;
   }
   if (state.turn >= RULES.weariness.from) addWill(state, side, -RULES.weariness[side]);
+  // Political generals left without a command stir up trouble at home.
+  const idle = Object.keys(state.gens).filter(id => state.gens[id].status === 'pool' && GENERALS[id].side === side && GENERALS[id].trait === 'political');
+  if (idle.length) addWill(state, side, -idle.length * RULES.generals.politicalIdle);
   const lost = Object.keys(REGIONS).filter(id => REGIONS[id].owner === side && state.owner[id] !== side).length;
   if (lost) addWill(state, side, -lost * RULES.occupied);
 }

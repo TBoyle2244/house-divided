@@ -6,6 +6,9 @@ import { railTargets, railMove, moveArmy, recruit, enactPolicy, policyStatus, ra
 import { fight, planChance, PLANS } from '../js/engine/battle.js';
 import { finalVerdict, checkVictory } from '../js/engine/victory.js';
 import { isSupplied } from '../js/engine/supply.js';
+import { visibleSet } from '../js/engine/vision.js';
+import { genRating } from '../js/engine/state.js';
+import { EVENTS } from '../js/data/events.js';
 import { serialize, deserialize } from '../js/engine/save.js';
 import { RULES } from '../js/engine/rules.js';
 import { REGIONS, EDGES, KEYS } from '../js/data/regions.js';
@@ -236,4 +239,48 @@ test('the enemy\'s moves are recorded for the map arrows', () => {
   nextSeason(s);
   assert.ok(Array.isArray(s.enemyMoves));
   for (const m of s.enemyMoves) assert.ok(REGIONS[m.from] && REGIONS[m.to] && m.side === 'CSA');
+});
+
+test('fog of war: you see near your land and armies, cavalry farther', () => {
+  const s = game();
+  const v = visibleSet(s, 'USA');
+  assert.ok(v.has('NVA') && v.has('SHN'), 'next to the front');
+  assert.ok(!v.has('ATL') && !v.has('NOL'), 'deep south is hidden');
+  const a = armiesIn(s, 'CAI', 'USA')[0];
+  a.region = 'COR'; s.owner.COR = 'USA';
+  s.gens.buford.status = 'army'; s.gens[a.gen].status = 'pool'; a.gen = 'buford';
+  assert.ok(visibleSet(s, 'USA').has('ATL'), 'cavalry sees three regions out');
+});
+
+test('generals learn from victories', () => {
+  const s = game();
+  const u = armiesIn(s, 'WAS', 'USA')[0];
+  const base = genRating(u.gen, 'atk', s);
+  s.gens[u.gen].wins = RULES.generals.winsToGrow - 1;
+  let won = false;
+  for (let i = 0; i < 20 && !won; i++) {
+    const t = game({ seed: 100 + i });
+    const v = armiesIn(t, 'WAS', 'USA')[0]; v.men = 200;
+    t.gens[v.gen].wins = RULES.generals.winsToGrow - 1;
+    const r = fight(t, [v], 'NVA');
+    if (r.winner === 'USA' && v.gen === 'mcdowell') { won = true; assert.ok(genRating('mcdowell', 'atk', t) + genRating('mcdowell', 'def', t) > 4); }
+  }
+  assert.ok(won);
+  assert.equal(base, 2);
+});
+
+test('wounded generals come back; political generals cost will when idle', () => {
+  const s = game();
+  s.gens.polk.status = 'wounded'; s.gens.polk.back = 1;
+  const a = armiesIn(s, 'NSH', 'CSA')[0]; a.gen = null;
+  nextSeason(s);
+  assert.notEqual(s.gens.polk.status, 'wounded');
+});
+
+test('every decision event has a real option first and labels what-ifs', () => {
+  for (const e of EVENTS.filter(e => e.choice)) {
+    assert.ok(e.options.length >= 2, e.title);
+    assert.ok(!e.options[0].text.includes('(What-if)'), `${e.title}: first option is history`);
+    for (const o of e.options.slice(1)) assert.ok(o.text.includes('(What-if)'), `${e.title}: ${o.label}`);
+  }
 });

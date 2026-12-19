@@ -9,9 +9,10 @@ const SHORT = {
 export const shortName = id => SHORT[id] || REGIONS[id].name;
 
 // targets: { regionId: { kind, chance } } for the selected army's possible moves.
-export function mapSVG(state, { selected = null, from = null, targets = {}, arrows = [], replay = false } = {}) {
+export function mapSVG(state, { selected = null, from = null, targets = {}, arrows = [], replay = false, visible = null } = {}) {
+  const sees = (side, id) => !visible || side === state.side || visible.has(id);
   const out = ['<svg class="map" viewBox="0 0 380 410" role="img" aria-label="War map">'];
-  out.push('<defs><marker id="ah-USA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1f3a75"/></marker><marker id="ah-CSA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9b2d20"/></marker></defs>');
+  out.push('<defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="rgba(80,64,48,.18)"/><line x1="0" y1="0" x2="0" y2="4" stroke="rgba(60,45,30,.45)" stroke-width="1.5"/></pattern><marker id="ah-USA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1f3a75"/></marker><marker id="ah-CSA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9b2d20"/></marker></defs>');
   out.push('<text x="372" y="404" font-size="9" text-anchor="end" fill="#6d5c49">Atlantic Ocean →</text><text x="120" y="404" font-size="9" fill="#6d5c49">Gulf of Mexico</text>');
   for (const [a, b] of EDGES) {
     const A = REGIONS[a], B = REGIONS[b];
@@ -29,6 +30,7 @@ export function mapSVG(state, { selected = null, from = null, targets = {}, arro
     if (R.key || R.capital) out.push(`<circle class="key" cx="${R.x}" cy="${R.y}" r="${R.capital ? 19 : 17}"/>`);
     out.push(`<circle class="${cls}" cx="${R.x}" cy="${R.y}" r="13"/>`);
     if (R.capital) out.push(`<text x="${R.x}" y="${R.y + 4}" text-anchor="middle" font-size="12" pointer-events="none">★</text>`);
+    if (visible && !visible.has(id)) out.push(`<circle class="fog" cx="${R.x}" cy="${R.y}" r="13"/>`);
     out.push(`<circle cx="${R.x}" cy="${R.y}" r="22" fill="transparent"/>`);
     out.push(`<text class="lbl" x="${R.x}" y="${R.y + 25}">${shortName(id)}</text>`);
     const t = targets[id];
@@ -39,7 +41,7 @@ export function mapSVG(state, { selected = null, from = null, targets = {}, arro
   // Army chips: one per side per region, total men.
   for (const id of Object.keys(REGIONS)) {
     const R = REGIONS[id];
-    const here = state.armies.filter(a => a.region === id);
+    const here = state.armies.filter(a => a.region === id && sees(a.side, id));
     const sides = ['USA', 'CSA'].filter(s => here.some(a => a.side === s));
     sides.forEach((s, i) => {
       const list = here.filter(a => a.side === s);
@@ -52,7 +54,7 @@ export function mapSVG(state, { selected = null, from = null, targets = {}, arro
   // The enemy's moves last season, as arrows (dashed = by rail).
   arrows.forEach((m, i) => {
     const A = REGIONS[m.from], B = REGIONS[m.to];
-    if (!A || !B) return;
+    if (!A || !B || (visible && !visible.has(m.from) && !visible.has(m.to))) return;
     const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
     const x1 = A.x + dx / len * 14, y1 = A.y + dy / len * 14, x2 = B.x - dx / len * 16, y2 = B.y - dy / len * 16;
     const style = replay ? ` style="animation-delay:${i * 0.7}s"` : '';

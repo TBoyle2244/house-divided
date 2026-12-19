@@ -2,7 +2,7 @@
 import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES } from './rules.js';
-import { defendersAt, armiesIn, armiesOf, enemyOf, pool, menOf } from './state.js';
+import { defendersAt, armiesIn, armiesOf, enemyOf, pool, menOf, genRating } from './state.js';
 import { attackPower, defensePower, odds, bestPlan } from './battle.js';
 import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus } from './actions.js';
 import { checkVictory } from './victory.js';
@@ -63,7 +63,7 @@ function policies(state, side) {
 
 function generals(state, side) {
   const S = state.sides[side];
-  const score = g => (g ? GENERALS[g].atk + GENERALS[g].def : 2);
+  const score = g => (g ? genRating(g, 'atk', state) + genRating(g, 'def', state) + (GENERALS[g].trait === 'political' ? 1 : 0) : 0);
   for (const a of armiesOf(state, side).sort((x, y) => y.men - x.men)) {
     if (S.orders < 1) return;
     const best = pool(state, side).sort((x, y) => score(y) - score(x))[0];
