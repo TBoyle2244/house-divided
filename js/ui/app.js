@@ -41,6 +41,41 @@ function achievementsHTML(highlight = []) {
   return ACHIEVEMENTS.map(a => `<div class="ach ${have.includes(a.id) ? 'got' : ''} ${highlight.includes(a.id) ? 'new' : ''}">
     <span class="medal">${have.includes(a.id) ? '★' : '☆'}</span><div><b>${a.name}</b>${highlight.includes(a.id) ? ' <span class="tag">New</span>' : ''}<div class="muted">${a.text}</div></div></div>`).join('');
 }
+const WELCOME_KEY = 'house-divided-welcomed';
+function welcomed() { try { return !!localStorage.getItem(WELCOME_KEY); } catch (e) { return true; } }
+// First game only: the four things you need to know to play a season.
+function showWelcome() {
+  modal(`<h2>How a season works</h2>
+    <ol class="steps">
+      <li><b>Pick an army.</b> Tap one of your army chips on the map. The strip above the map always tells you what to do next.</li>
+      <li><b>Tap a gold ring</b> next to it to move there. A ring with a % is an enemy you can attack, and the % is your chance to win.</li>
+      <li><b>Each army moves once a season.</b> An army that has moved says "done" until next season. Armies that don't move dig in and rest, which is often smart.</li>
+      <li><b>New troops</b> arrive every season in your recruit pool (top bar, "Recruits"). They aren't on the map until you use them: +${RULES.recruit.men}k to an army on the Armies tab, or a new army on the Government tab.</li>
+      <li><b>Tap End season.</b> Then the enemy moves, and the next season starts.</li>
+    </ol>
+    ${game && game.side === 'CSA' ? `<div class="warn"><b>Playing the South is harder.</b> You are outnumbered. Dig in (stay put for +${Math.round((RULES.dugIn - 1) * 100)}% defense) and let the North attack you. Attack only when your odds are good, and save your armies for the key cities.</div>` : ''}
+    <p class="muted">The ? buttons open How to Play at the right page.</p>
+    <div class="actions"><button class="primary" data-act="welcome-done">Got it</button></div>`);
+}
+// Check for updates: compare with the version on the live site, then reload the newest files.
+async function checkUpdate() {
+  const msg = $('#update-msg');
+  if (msg) msg.textContent = 'Checking…';
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const live = (await r.json()).version;
+    if (!msg) return;
+    if (newer(live, VERSION)) msg.innerHTML = `Version ${esc(live)} is out. <button class="small primary" data-act="update-now">Update now</button> Your saved war is kept.`;
+    else msg.textContent = `You have the newest version (${VERSION}).`;
+  } catch (e) {
+    if (msg) msg.textContent = 'Could not check. Are you online?';
+  }
+}
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function updateNow() {
+  try { await fetch('index.html', { cache: 'reload' }); } catch (e) { /* offline: the reload below still tries */ }
+  location.replace(`${location.pathname}?v=${Date.now()}`);
+}
 function toast(text) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = text;
   document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
@@ -61,6 +96,7 @@ function startScreen() {
     <p class="muted">${ui.startSide === 'USA'
       ? 'Restore the Union. You have more men, money and factories, but you must invade and conquer, and Northern voters may tire of the war before you win.'
       : 'Win independence. You don\'t have to conquer the North, only outlast it: hold your key cities and make the war cost more than Northern voters will pay. Note: the Confederacy fought to keep slavery. The game shows that history plainly.'}</p>
+    ${ui.startSide === 'CSA' ? `<div class="warn"><b>The harder side.</b> The North earns more money and gets about twice as many new recruits every season. Attacking wears your armies down faster than you can replace them. Dig in instead: an army that doesn't move gets +${Math.round((RULES.dugIn - 1) * 100)}% on defense, and you fight ${Math.round((RULES.homeGround - 1) * 100)}% harder on your own land. Attack only when the odds are good. You win by holding out until Northern will falls below ${RULES.election.need} at the November 1864 election.</div>` : ''}
     <div class="seg">${Object.entries(DIFFICULTY).map(([k, d]) => `<button class="${ui.startDiff === k ? 'on' : ''}" data-act="pick-diff" data-diff="${k}">${d.label}</button>`).join('')}</div>
     <p class="muted">${DIFFICULTY[ui.startDiff].note}</p>
     <div class="seg"><button class="${ui.startFog ? 'on' : ''}" data-act="pick-fog" data-fog="1">Fog of war on</button><button class="${ui.startFog ? '' : 'on'}" data-act="pick-fog" data-fog="0">Off</button></div>
@@ -69,8 +105,9 @@ function startScreen() {
     <div class="seg">${Object.keys(SCENARIOS).map(y => `<button class="${+ui.startYear === +y ? 'on' : ''}" data-act="pick-year" data-year="${y}">${y}</button>`).join('')}</div>
     <p class="muted">${SCENARIOS[ui.startYear].blurb}</p>
     <button class="primary" data-act="new" style="width:100%;padding:14px">Begin: ${SCENARIOS[ui.startYear].title}</button>
-    <p><button data-act="guide-open">How to play</button> <button data-act="achievements">Achievements ${achieved().length} of ${ACHIEVEMENTS.length}</button></p>
-    <p class="muted">Version ${VERSION}</p>
+    <div class="start-help"><button data-act="guide-open" data-sec="quick">How to play</button><button data-act="guide-open" data-sec="faq">Questions (FAQ)</button><button data-act="achievements">Achievements ${achieved().length} of ${ACHIEVEMENTS.length}</button></div>
+    <p class="muted">Version ${VERSION} <button class="small" data-act="check-update">Check for updates</button></p>
+    <p class="muted" id="update-msg"></p>
   </div>`;
 }
 
@@ -82,7 +119,7 @@ function topBar() {
   const me = game.side, S = game.sides[me];
   return `<div class="top">
     <div class="row"><span class="season grow">${seasonName(game.turn)}</span><span class="side ${me}">${SIDE_NAME[me]}</span>
-      <button class="qbtn" data-act="guide-open" data-sec="meters" aria-label="Help">?</button></div>
+      <button class="qbtn" data-act="guide-open" data-sec="meters" aria-label="Help">?</button><button class="menu-btn" data-act="menu">Menu</button></div>
     <div class="meters">
       ${meter('Union will', game.sides.USA.will, '#6f8fd0')}
       ${meter('Rebel will', game.sides.CSA.will, '#b3aca2')}
@@ -95,12 +132,36 @@ function topBar() {
 }
 
 // ---------- Map tab ----------
+const kyClosed = (id, side) => id === 'KY' && game.turn < RULES.kentuckyNeutral && game.owner.KY !== side;
+const readyArmies = () => armiesOf(game, game.side).filter(a => a.moves > 0);
+// The strip above the map: always says what to do next, and why an army can't move.
+function orderStrip() {
+  if (game.over) return '';
+  const all = armiesOf(game, game.side), ready = readyArmies();
+  const army = armyById(game, ui.armyId);
+  const next = ready.length ? `<button class="small" data-act="next-army">${army && army.moves > 0 && ready.length === 1 ? 'Show it' : 'Next ready army'}</button>` : '';
+  let text;
+  if (!army || army.side !== game.side) {
+    text = ready.length
+      ? `<b>Your move.</b> ${ready.length} of your ${all.length} armies can still move this season. Tap one of your army chips on the map (or Next ready army).`
+      : '<b>All your armies have moved.</b> Recruit on the Government tab if you like, then tap End season.';
+  } else if (army.moves > 0) {
+    const t = targetsFor(army), n = Object.keys(t).length;
+    const here = armiesIn(game, army.region, game.side).filter(a => a.moves > 0).length;
+    const ky = neighbors(army.region).some(r => kyClosed(r, army.side)) ? ' Kentucky is neutral and closed to Confederate armies until fall 1861, so it has no ring.' : '';
+    text = `<b>${esc(army.name)}</b> (${Math.round(army.men)}k) is picked. ${n ? 'Tap a gold ring to move there, or a ring with a % to attack.' : 'It has nowhere to go from here.'}${ky}${here > 1 ? ` You have ${here} armies here: an attack uses all of them, a move takes only this one.` : ''} Not moving is fine: it digs in.`;
+  } else {
+    text = `<b>${esc(army.name)}</b> has already moved this season. Every army moves once a season${GENERALS[army.gen] && GENERALS[army.gen].trait === 'fast' ? ' (this one twice)' : ''}; it can move again next season. ${ready.length ? 'Pick another army.' : 'All your armies are done: tap End season.'}`;
+  }
+  return `<div class="orders"><div class="grow">${text}</div>${next}</div>`;
+}
 function targetsFor(army) {
   const t = {};
   if (!army || army.moves <= 0 || army.side !== game.side) return t;
   const foe = enemyOf(army.side);
   const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
   for (const n of neighbors(army.region)) {
+    if (kyClosed(n, army.side)) continue;
     if (defendersAt(game, n, foe).length) t[n] = { kind: 'attack', chance: Math.max(...Object.keys(PLANS).map(p => planChance(game, group, n, p) ?? 0)) };
     else if (game.owner[n] !== army.side) t[n] = { kind: 'take' };
     else t[n] = { kind: 'move' };
@@ -138,6 +199,7 @@ function regionPanel() {
     <div class="row"><h2 class="grow">${R.name}</h2><span class="side ${own}" style="font-size:12px;padding:2px 8px;border-radius:10px">${SIDE_NAME[own]}</span></div>
     <div class="muted">${tags.map(t => `<span class="tag">${t}</span>`).join('')} Income ${money(R.income)} · ${R.men}k recruits a season · Garrison ${hidden ? '?' : (game.garrison[id] || 0) + 'k'}</div>
     ${hint}
+    ${own === game.side && (game.garrison[id] || 0) > 0 ? `<p class="muted">The ${game.garrison[id]}k garrison is local troops and forts. They defend ${R.name} but never move, so they have no chip.</p>` : ''}
     ${armies.map(a => armyCard(a, a.id === ui.armyId)).join('') || `<p class="muted">${hidden ? 'Out of sight: none of your armies or regions are close enough to see what is here.' : 'No armies here.'}</p>`}
   </div>`;
 }
@@ -149,7 +211,7 @@ function mapTab() {
   const banner = ui.showEnemy && arrows.length ? `<div class="banner"><span class="grow">Arrows show the enemy's ${arrows.length} moves you saw last season (dashed: by rail).</span><button class="small" data-act="replay">Replay</button><button class="small" data-act="hide-enemy">Hide</button></div>`
     : (game.enemyMoves || []).length ? `<div class="banner" style="background:var(--paper2)"><span class="grow muted">See what the enemy did last season.</span><button class="small" data-act="show-enemy">Show enemy moves</button></div>` : '';
   const undo = ui.undo.length ? `<div class="banner" style="background:var(--paper2)"><span class="grow muted">Changed your mind?</span><button class="small" data-act="undo">Undo last action</button></div>` : '';
-  return `${banner}<div class="mapwrap">${mapSVG(game, { selected: ui.region, from: army && army.region, targets, arrows, replay: ui.replay, visible: vis() })}</div>${undo}
+  return `${banner}${orderStrip()}<div class="mapwrap">${mapSVG(game, { selected: ui.region, from: army && army.region, targets, arrows, replay: ui.replay, visible: vis() })}</div>${undo}
     <div class="legend"><span><i class="dot" style="background:var(--usa-l)"></i> Union</span><span><i class="dot" style="background:var(--csa-l)"></i> Confederate</span>${game.fog === false ? '' : '<span>hatched: out of sight</span>'}<span>★ capital</span><span>dashed ring: key objective</span>
       <button class="qbtn" data-act="guide-open" data-sec="map" style="color:var(--ink)">?</button></div>
     ${regionPanel()}`;
@@ -162,11 +224,23 @@ function armiesTab() {
   const hiddenN = all.length - theirs.length;
   return `<div class="pad">
     <div class="row"><h2 class="grow">Your armies (${menOf(game, game.side)}k men)</h2><button class="qbtn" data-act="guide-open" data-sec="armies">?</button></div>
-    ${mine.map(a => `<div data-act="goto" data-region="${a.region}">${armyCard(a)}<div class="muted" style="margin:-4px 0 6px 8px">at ${REGIONS[a.region].name}</div></div>`).join('')}
+    ${newTroopsCard()}
+    ${mine.map(a => `<div data-act="goto" data-region="${a.region}">${armyCard(a)}<div class="row muted" style="margin:-4px 0 6px 8px"><span class="grow">at ${REGIONS[a.region].name}</span>${recruitBtn(a)}</div></div>`).join('')}
     <h2>Enemy armies${V ? ' in sight' : ` (${menOf(game, enemyOf(game.side))}k men)`}</h2>
     ${hiddenN ? `<p class="muted">${hiddenN} more enemy ${hiddenN > 1 ? 'armies are' : 'army is'} out of sight. Move closer, or use a cavalry general, to find ${hiddenN > 1 ? 'them' : 'it'}.</p>` : ''}
     ${theirs.map(a => `<div data-act="goto" data-region="${a.region}">${armyCard(a)}<div class="muted" style="margin:-4px 0 6px 8px">at ${REGIONS[a.region].name}</div></div>`).join('')}
   </div>`;
+}
+
+// Where new soldiers come from, said where you can use them.
+function newTroopsCard() {
+  const S = game.sides[game.side];
+  return `<div class="card"><b>New troops</b><div class="muted">Every season about ${recruits(game, game.side)}k new men join your recruit pool (you have ${Math.round(S.manpower)}k now). They don't appear on the map until you use them: tap +${RULES.recruit.men}k under an army (${money(RULES.recruit.cost)}), or raise a whole new army on the Government tab (${RULES.raise.men}k, ${money(RULES.raise.cost)}, 1 order).</div></div>`;
+}
+function recruitBtn(a) {
+  const S = game.sides[game.side];
+  const ok = S.money >= RULES.recruit.cost && S.manpower >= RULES.recruit.men && a.men + RULES.recruit.men <= RULES.maxMen && isSupplied(game, a.side, a.region);
+  return `<button class="small" data-act="recruit" data-id="${a.id}" ${ok ? '' : 'disabled'}>+${RULES.recruit.men}k (${money(RULES.recruit.cost)})</button>`;
 }
 
 // ---------- Government tab ----------
@@ -191,7 +265,7 @@ function govTab() {
     <div class="row"><h2 class="grow">Government</h2><button class="qbtn" data-act="guide-open" data-sec="gov">?</button></div>
     <div class="card">
       <div>Treasury <b>${money(S.money)}</b>: income ${money(income(game, me))} a season, army pay ${money(upkeep(game, me))}.</div>
-      <div>Recruit pool <b>${Math.round(S.manpower)}k</b>: +${recruits(game, me)}k a season.</div>
+      <div>Recruit pool <b>${Math.round(S.manpower)}k</b>: +${recruits(game, me)}k new men a season. Use them below to grow an army or raise a new one.</div>
       <div>Orders left <b>${S.orders}</b> of ${RULES.orders} (raising armies, changing generals and policies each use one).</div>
     </div>
     <h3>Recruit (no order needed)</h3>
@@ -348,10 +422,30 @@ function onClick(e) {
     case 'pick-side': ui.startSide = el.dataset.side; return render();
     case 'pick-diff': ui.startDiff = el.dataset.diff; return render();
     case 'score': return modal(`${scoreHTML()}<p class="muted">Green: better for your side than history. Red: worse.</p><div class="actions"><button class="primary" data-act="close">Close</button></div>`);
+    case 'menu': return modal(`<h2>Menu</h2><div class="menu">
+      <button data-act="guide-open" data-sec="quick">Quick start: your first season</button>
+      <button data-act="guide-open">How to play: every rule</button>
+      <button data-act="guide-open" data-sec="faq">Questions (FAQ)</button>
+      <button data-act="welcome-again">Show the welcome tips again</button>
+      <button data-act="score">You vs. history</button>
+      <button data-act="achievements">Achievements</button>
+      <button data-act="quit">Save and go to the main menu</button></div>
+      <p class="muted">Your game is saved after every move.</p>
+      <div class="actions"><button class="primary" data-act="close">Back to the game</button></div>`);
+    case 'welcome-again': ui.welcomeAgain = true; return showWelcome();
+    case 'guide-jump': { const t = document.getElementById(`g-${el.dataset.sec}`); if (t) t.scrollIntoView(); return; }
+    case 'check-update': return checkUpdate();
+    case 'update-now': return updateNow();
+    case 'next-army': {
+      const ready = readyArmies(); if (!ready.length) return;
+      const i = ready.findIndex(a => a.id === ui.armyId);
+      const a = ready[(i + 1) % ready.length]; ui.armyId = a.id; ui.region = a.region; return render();
+    }
+    case 'welcome-done': try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) { /* private mode */ } closeModal(); if (ui.welcomeAgain) { ui.welcomeAgain = false; return; } return showSeasonReport();
     case 'pick-year': ui.startYear = +el.dataset.year; return render();
     case 'achievements': return modal(`<h2>Achievements</h2><p class="muted">Earned at the end of a war, kept on this phone. ${achieved().length} of ${ACHIEVEMENTS.length}.</p>${achievementsHTML()}<div class="actions"><button class="primary" data-act="close">Close</button></div>`);
     case 'pick-fog': ui.startFog = el.dataset.fog === '1'; return render();
-    case 'new': ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog, start: ui.startYear }); ui.tab = 'map'; save(); render(); return showSeasonReport();
+    case 'new': ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog, start: ui.startYear }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome();
     case 'continue': ui.undo = []; game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
     case 'quit': closeModal(); game = null; return render();
     case 'tab': ui.tab = el.dataset.tab; ui.guideFrom = null; window.scrollTo(0, 0); return render();

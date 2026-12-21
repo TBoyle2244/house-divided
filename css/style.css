@@ -153,3 +153,13 @@ table.score tr.bad td:nth-child(2) { color: var(--red); font-weight: 600; }
 .ach { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); opacity: .6; }
 .ach.got { opacity: 1; } .ach.new { background: #f6ecc9; }
 .ach .medal { font-size: 20px; color: var(--gold); line-height: 1; }
+/* What to do next, above the map */
+.orders { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #f6ecc9; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
+.orders .small { white-space: nowrap; }
+ol.steps { padding-left: 20px; margin: 8px 0; } ol.steps li { margin: 6px 0; line-height: 1.4; }
+.menu-btn { margin-left: 8px; background: none; border: 1px solid currentColor; color: inherit; border-radius: 12px; padding: 1px 10px; font-size: 13px; }
+.menu { display: flex; flex-direction: column; gap: 8px; } .menu button { text-align: left; padding: 12px; }
+.start-help { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+details.faq { border-bottom: 1px solid var(--line); padding: 8px 0; } details.faq summary { font-weight: 600; cursor: pointer; } details.faq div { margin-top: 6px; }
+.warn { background: #f1d2c9; border: 1px solid var(--red); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 14px; line-height: 1.4; text-align: left; }
