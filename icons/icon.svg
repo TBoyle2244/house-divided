@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
 <rect width="180" height="180" fill="#efe4c8"/>
-<g transform="translate(-5,0)"><path d="M90 28 L84 52 L96 70 L82 94 L98 116 L86 136 L92 152 L36 152 L36 84 L22 84 Z" fill="#2a4a8c"/>
-<rect x="50" y="100" width="20" height="20" fill="#efe4c8"/></g>
-<g transform="translate(5,0)"><path d="M90 28 L84 52 L96 70 L82 94 L98 116 L86 136 L92 152 L144 152 L144 84 L158 84 Z" fill="#6b6b66"/>
-<rect x="110" y="100" width="20" height="20" fill="#efe4c8"/>
-<rect x="116" y="38" width="14" height="28" fill="#6b6b66"/></g>
-<rect x="18" y="156" width="144" height="6" rx="2" fill="#2b2118"/>
+<g transform="translate(90,0) scale(0.78) translate(-90,-14)">
+<g transform="translate(-5,0)"><path d="M90 28 L84 52 L96 70 L82 94 L98 116 L86 136 L92 152 L36 152 L36 84 L22 84 Z" fill="#2a4a8c"/><rect x="50" y="100" width="20" height="20" fill="#efe4c8"/></g>
+<g transform="translate(5,0)"><path d="M90 28 L84 52 L96 70 L82 94 L98 116 L86 136 L92 152 L144 152 L144 84 L158 84 Z" fill="#6b6b66"/><rect x="110" y="100" width="20" height="20" fill="#efe4c8"/><rect x="116" y="38" width="14" height="28" fill="#6b6b66"/></g>
+<rect x="18" y="156" width="144" height="6" rx="2" fill="#2b2118"/></g>
+<text x="90" y="166" text-anchor="middle" textLength="164" lengthAdjust="spacingAndGlyphs" font-family="Oswald, Impact, 'Arial Narrow', sans-serif" font-weight="700" font-size="34" fill="#2b2118">HOUSE DIVIDED</text>
 </svg>
