@@ -451,3 +451,28 @@ test('Lee\'s invasion decision gives his army an extra move; the What-if sends m
   assert.equal(lee.men, men - 10);
   assert.equal(s.armies.find(a => a.region === 'VIC' && a.side === 'CSA').men, vic + 10);
 });
+
+test('missions: short games that end when the goal is met or time runs out', async () => {
+  const { MISSIONS } = await import('../js/data/scenarios.js');
+  for (const [id, m] of Object.entries(MISSIONS)) {
+    const s = createGame({ mission: id, seed: 3 });
+    assert.equal(s.side, m.side); assert.equal(s.mission, id);
+    while (!s.over) { while (s.pending.length) chooseEvent(s, 0); endTurn(s); }
+    assert.ok(s.over.turn <= m.end, id);
+  }
+  const v = createGame({ mission: 'vicksburg', seed: 4 });
+  v.owner.VIC = 'USA';
+  while (v.pending.length) chooseEvent(v, 0);
+  endTurn(v);
+  assert.equal(v.over.winner, 'USA');
+  assert.ok(v.over.why.startsWith('Mission accomplished'));
+});
+
+test('the season just ended is kept for the newspaper', () => {
+  const s = createGame({ side: 'USA', seed: 6 });
+  while (s.pending.length) chooseEvent(s, 0);
+  endTurn(s);
+  assert.equal(s.lastSeason.turn, 0);
+  assert.ok(Array.isArray(s.lastSeason.reports));
+  assert.ok(s.lastSeason.willBefore.USA > 0);
+});

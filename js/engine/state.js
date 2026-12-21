@@ -1,6 +1,6 @@
 import { REGIONS, KEYS } from '../data/regions.js';
 import { GENERALS, START_ARMIES } from '../data/generals.js';
-import { SCENARIOS } from '../data/scenarios.js';
+import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { RULES } from './rules.js';
 
 export const SIDES = ['USA', 'CSA'];
@@ -15,7 +15,8 @@ export function seasonName(turn) {
 }
 export const isWinter = turn => turn % 4 === 3;
 
-export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now(), fog = true, start = 1861 } = {}) {
+export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now(), fog = true, start = 1861, mission = null } = {}) {
+  if (mission && MISSIONS[mission]) { side = MISSIONS[mission].side; start = MISSIONS[mission].start; }
   const S = RULES.start;
   const state = {
     v: 1, side, difficulty, fog, turn: 0, rng: seed >>> 0, nextId: 1,
@@ -27,14 +28,16 @@ export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now()
     blockade: S.blockade, recognition: S.recognition, recognized: false,
     flags: {}, lastWin: { USA: -9, CSA: -9 },
     log: [], reports: [], pending: [], over: null, history: [], moves: [], enemyMoves: [],
-    later: [], start: 1861, startHeld: [], taken: { USA: {}, CSA: {} },
+    later: [], mission: mission && MISSIONS[mission] ? mission : null, lastSeason: null, willAtStart: null, start: 1861, startHeld: [], taken: { USA: {}, CSA: {} },
     stats: { battles: { USA: 0, CSA: 0 }, won: { USA: 0, CSA: 0 }, lost: { USA: 0, CSA: 0 }, maxBlockade: S.blockade },
   };
   for (const id of Object.keys(REGIONS)) { state.owner[id] = REGIONS[id].owner; state.garrison[id] = baseGarrison(id); }
   for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = newGen(g);
   const sc = SCENARIOS[start];
   if (!sc || !sc.turn) { for (const a of START_ARMIES) addArmy(state, a.side, a.name, a.region, a.men, a.gen); return state; }
-  return applyScenario(state, +start, sc);
+  applyScenario(state, +start, sc);
+  if (state.mission && MISSIONS[state.mission].setup) MISSIONS[state.mission].setup(state);
+  return state;
 }
 
 // A later start: put the map, armies and generals where they really stood.

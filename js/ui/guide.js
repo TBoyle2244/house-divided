@@ -9,7 +9,7 @@ const S = (id, title, intro, items = []) => ({ id, title, intro, items });
 const I = (name, what, helps = '', hurts = '') => ({ name, what, helps, hurts });
 
 export const GUIDE = [
-  S('quick', 'Quick start', 'Your first season, in five steps.', [
+  S('quick', 'Quick start', 'Your first season, in five steps. New players also get a step-by-step Tutorial in the game itself: it is on for your first game, and you can turn it on or off on the start screen or in the Menu.', [
     I('1. Pick an army', 'On the Map tab, tap one of your army chips (blue for the Union, gray for the Confederacy). The yellow strip above the map always says what to do next. Next ready army jumps to an army that can still move.'),
     I('2. Tap a gold ring', 'Gold rings show where that army can go. A ring with a % is an enemy it can attack: the % is your chance to win. Pick a battle plan and the battle is fought at once.'),
     I('3. One move per army', 'Each army moves once a season, then shows "done" until next season. You don\'t have to move them all: an army that stays put digs in and rests.'),
@@ -91,6 +91,13 @@ export const GUIDE = [
     I('1864', 'Spring 1864. Vicksburg and Chattanooga have fallen. Grant leads the Army of the Potomac against Lee, Sherman and Thomas aim at Atlanta. Lincoln faces the November election.', 'The shortest game: five seasons.', 'As the Confederacy you start far behind, as it really was.'),
     I('Army sizes', 'Armies in later starts are about two-thirds of their real size, like every army in the game. Money, recruits and will are the game\'s judgment of how things stood.'),
   ]),
+  S('missions', 'Missions', 'Short games of two or three seasons with one goal. Pick one on the start screen. The goal shows above the map. Win and you see Mission accomplished; run out of seasons and the mission fails.', [
+    I('Vicksburg, 1863 (Union)', 'Take Vicksburg by the end of summer 1863.'),
+    I('Gettysburg, 1863 (Confederacy)', 'Beat a Union army on Northern soil, or hold Pennsylvania at the end of summer 1863, and keep Richmond.'),
+    I('Atlanta, 1864 (Union)', 'Take Atlanta by the end of fall 1864, before the election.'),
+    I('Hold the line, 1864 (Confederacy)', 'Hold both Richmond and Atlanta through fall 1864: better than history managed.'),
+  ]),
+  S('paper', 'The newspaper', 'Each season opens with a front page: last season\'s biggest battle or capture as the headline, and the public mood at home and in the enemy\'s country (Confident, Steady, Uneasy or Despairing, from each side\'s will). The newspapers are made up for the game.', []),
   S('score', 'You vs. history', 'At the end of the war, and any time from the Diary tab, a scorecard compares your war with the real one.', [
     I('Scorecard', 'For each key objective: when the Union took it in your war, and when it really fell (Nashville in February 1862, New Orleans in April 1862, Vicksburg on July 4, 1863, Chattanooga in September 1863, Atlanta on September 2, 1864, Charleston in February 1865, Richmond on April 3, 1865). Green means better for your side than history, red means worse.', 'Shows how your plan compares with Grant\'s, Lee\'s and Sherman\'s.', ''),
     I('Achievements', 'Earned when a war ends and kept on this phone, like Ahead of Grant (Vicksburg before summer 1863), Atlanta is ours, Richmond stands and Carry the war north. See them all from the start screen.', 'Gives you new goals for replays.', ''),

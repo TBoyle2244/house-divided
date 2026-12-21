@@ -3,7 +3,8 @@ import { GENERALS } from '../data/generals.js';
 import { EVENTS } from '../data/events.js';
 import { RULES, DIFFICULTY } from './rules.js';
 import { newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME } from './state.js';
-import { checkVictory, finalVerdict } from './victory.js';
+import { checkVictory, finalVerdict, end } from './victory.js';
+import { MISSIONS } from '../data/scenarios.js';
 import { aiTurn } from './ai.js';
 import { suppliedSet } from './supply.js';
 import { POLICIES } from './actions.js';
@@ -45,6 +46,7 @@ export function applyEffects(state, fx = {}) {
 // Start a season: new generals arrive, armies and orders reset, real events happen.
 export function beginTurn(state) {
   state.reports = [];
+  state.willAtStart = { USA: state.sides.USA.will, CSA: state.sides.CSA.will };
   state.news = state.carry || [];
   state.carry = [];
   for (const [id, g] of Object.entries(GENERALS)) {
@@ -204,6 +206,14 @@ export function endTurn(state) {
   if (!state.recognized) state.blockade = clamp(state.blockade + RULES.blockadeDrift, 0, 95);
   state.stats.maxBlockade = Math.max(state.stats.maxBlockade || 0, state.blockade);
   if (state.turn === RULES.election.turn) election(state);
+  // What the newspapers report next season: every battle and capture of this one, and how will moved.
+  state.lastSeason = {
+    turn: state.turn, reports: state.reports.slice(),
+    captures: state.log.filter(l => l.turn === state.turn && l.kind === 'capture').map(l => l.text),
+    will: { USA: state.sides.USA.will, CSA: state.sides.CSA.will },
+    willBefore: state.willAtStart || { USA: state.sides.USA.will, CSA: state.sides.CSA.will },
+  };
+  if (checkMission(state)) return state;
   state.history.push({ turn: state.turn, will: { USA: state.sides.USA.will, CSA: state.sides.CSA.will }, men: { USA: menOf(state, 'USA'), CSA: menOf(state, 'CSA') } });
   if (checkVictory(state)) return state;
   if (state.turn >= RULES.lastTurn) { finalVerdict(state); return state; }
@@ -211,6 +221,20 @@ export function endTurn(state) {
   beginTurn(state);
   log(state, `${seasonName(state.turn)} begins.`, 'season');
   return state;
+}
+
+// A mission ends when its goal is met, or at the end of its last season.
+export function checkMission(state) {
+  const m = state.mission && MISSIONS[state.mission];
+  if (!m || state.over) return false;
+  const done = m.check(state);
+  if (done) { end(state, m.side, `Mission accomplished: ${m.goal}`); state.over.mission = true; return true; }
+  if (state.turn >= m.end) {
+    end(state, m.side === 'USA' ? 'CSA' : 'USA', `Mission failed: ${m.goal} ${m.fail}`);
+    state.over.mission = true;
+    return true;
+  }
+  return false;
 }
 
 function election(state) {

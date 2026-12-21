@@ -108,6 +108,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
     state.recognition = clamp(state.recognition + r, 0, state.flags.emancipation ? RULES.emancipation.cap : 100);
   }
   state.lastWin[winSide] = state.turn;
+  if (!skirmish && winSide === 'CSA' && REGIONS[region].owner === 'USA') state.flags.northWin = state.turn; // a Confederate win on Northern soil
   if (state.stats && !skirmish) {
     for (const sd of [side, foe]) state.stats.battles[sd]++;
     state.stats.won[winSide]++;

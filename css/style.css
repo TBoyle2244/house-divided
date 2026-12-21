@@ -164,3 +164,20 @@ ol.steps { padding-left: 20px; margin: 8px 0; } ol.steps li { margin: 6px 0; lin
 details.faq { border-bottom: 1px solid var(--line); padding: 8px 0; } details.faq summary { font-weight: 600; cursor: pointer; } details.faq div { margin-top: 6px; }
 .warn { background: #f1d2c9; border: 1px solid var(--red); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 14px; line-height: 1.4; text-align: left; }
 .advisor { border-left: 3px solid var(--gold); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 14px; line-height: 1.4; }
+
+/* Newspaper front page */
+.paper { background: #fbf6e6; border: 1px solid var(--ink); padding: 10px 12px; margin-bottom: 10px; font-family: Georgia, 'Times New Roman', serif; }
+.paper .mast { font-family: 'Oswald', serif; font-size: 26px; text-align: center; letter-spacing: 1px; border-bottom: 3px double var(--ink); }
+.paper .dateline { display: flex; justify-content: space-between; font-size: 12px; border-bottom: 1px solid var(--ink); padding: 2px 0; }
+.paper .headline { font-family: 'Oswald', serif; font-size: 24px; line-height: 1.15; text-transform: uppercase; margin: 8px 0 4px; text-align: center; }
+.paper .sub { font-style: italic; text-align: center; font-size: 15px; }
+.paper .mood { display: flex; flex-direction: column; gap: 2px; font-size: 13px; border-top: 1px solid var(--ink); margin-top: 8px; padding-top: 4px; }
+.paper .small-print { font-size: 11px; text-align: center; margin-top: 4px; }
+.missions { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.mission { text-align: left; padding: 10px; display: flex; flex-direction: column; gap: 2px; border-left: 6px solid var(--usa); }
+.mission.CSA { border-left-color: var(--csa); } .mission small { color: var(--muted); }
+.mission-goal { padding: 6px 12px; background: #e8dcc0; font-size: 14px; border-bottom: 1px solid var(--line); }
+
+.coach { background: #23406f; color: #fff; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+.coach .muted { color: #c9d3e6; } .coach button.small:not(.primary) { background: transparent; color: #fff; border-color: #c9d3e6; }
+.coach button.primary { background: #f0d48a; color: #2b2118; }

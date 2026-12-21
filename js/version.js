@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 export const CHANGELOG = [
+  { v: '0.9.0', date: '2026-12-21', text: 'A newspaper front page each season with the public mood; four short missions: Vicksburg, Gettysburg, Atlanta and Hold the line; a step-by-step tutorial for new players, on or off from the start screen and Menu.' },
   { v: '0.8.0', date: '2026-12-21', text: 'Crushing wins leave the beaten army routed; the South gets blockade runners and cavalry raids; new decision: should Lee invade the North?' },
   { v: '0.7.0', date: '2026-12-21', text: 'Two advisors argue each side of every decision; many decisions now have consequences seasons later (fire McClellan and he runs against Lincoln).' },
   { v: '0.6.0', date: '2026-12-21', text: '7 new big decisions that pop up: emancipation after Antietam, firing McClellan, the Union and Confederate drafts, the Ten Percent Plan, Cleburne\'s proposal, Johnston or Hood. Some pass a law or change a commander on the spot.' },
