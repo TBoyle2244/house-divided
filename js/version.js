@@ -1,7 +1,7 @@
 // Bump VERSION with every release and add a line at the top of CHANGELOG.
 export const VERSION = '0.4.1';
 export const CHANGELOG = [
-  { v: '0.4.1', date: '2026-12-21', text: 'New home screen icon: an H in the Union flag and a D in the first Confederate flag (the Stars and Bars).' },
+  { v: '0.4.1', date: '2026-12-21', text: 'New home screen icon: a house split down the middle, Union blue on one side and Confederate gray on the other.' },
   { v: '0.4.0', date: '2026-12-19', text: 'Start in 1862, 1863 or 1864 with the real armies and generals; a You vs. history scorecard; 15 achievements; Polk, Van Dorn and Buford meet their real fates.' },
   { v: '0.3.0', date: '2026-12-19', text: 'Fog of war and cavalry scouts; generals learn, get wounded and can be killed; political generals; 8 new real events, 7 of them decisions.' },
   { v: '0.2.0', date: '2026-12-19', text: 'Battle plans (frontal assault, flank march, siege) with a battle animation; railroads; enemy moves shown as arrows; Undo.' },
