@@ -9,6 +9,13 @@ const S = (id, title, intro, items = []) => ({ id, title, intro, items });
 const I = (name, what, helps = '', hurts = '') => ({ name, what, helps, hurts });
 
 export const GUIDE = [
+  S('quick', 'Quick start', 'Your first season, in five steps.', [
+    I('1. Pick an army', 'On the Map tab, tap one of your army chips (blue for the Union, gray for the Confederacy). The yellow strip above the map always says what to do next. Next ready army jumps to an army that can still move.'),
+    I('2. Tap a gold ring', 'Gold rings show where that army can go. A ring with a % is an enemy it can attack: the % is your chance to win. Pick a battle plan and the battle is fought at once.'),
+    I('3. One move per army', 'Each army moves once a season, then shows "done" until next season. You don\'t have to move them all: an army that stays put digs in and rests.'),
+    I('4. Use your new troops', `New men join your recruit pool every season (top bar: Recruits). Put them to work on the Armies tab (+${RULES.recruit.men}k to an army) or raise a new army on the Government tab.`),
+    I('5. End season', 'Tap End season. The enemy moves, real events happen, and a report shows what changed. Then it\'s your turn again.'),
+  ]),
   S('goal', 'The goal', 'You lead the Union or the Confederacy from Fort Sumter (April 1861), or a later start, to spring 1865, one season per turn.', [
     I('Union wins', `Break the Confederacy's will to fight (it reaches 0), or by the end of spring 1865 hold Richmond or at least ${RULES.keysToWin} of the 7 key objectives.`),
     I('Confederacy wins', `Break the Union's will (it reaches 0), or keep Northern will under ${RULES.election.need} at the November 1864 election so Lincoln loses to a peace candidate, or still be standing in spring 1865 with the Union short of its objectives.`),
@@ -19,7 +26,7 @@ export const GUIDE = [
     I('Armies move once', 'Each army gets one move a season: to a neighboring region, or into an enemy region to attack it. Stonewall Jackson\'s army gets two.', '', 'An army that has moved shows "done" and its chip on the map fades.'),
     I('Undo', 'Changed your mind? Undo last action (under the map) takes back moves, train trips, recruiting, new armies, new generals and policies, one at a time, back to the start of the season.', 'Try ideas freely.', 'A battle can\'t be undone: once shots are fired, it stands, and so does everything before it.'),
     I('Then the enemy moves', 'After you end the season, the computer moves its armies, real events happen, and everyone is paid. A season report shows the enemy\'s battles and the news, and arrows on the map show every enemy move (dashed arrows went by rail). Tap Replay to watch them one by one, or Hide.'),
-    I('Kentucky', `Kentucky declared itself neutral in 1861. Nobody may march into it until fall 1861.`, '', 'Blocks the shortest road between Ohio and Tennessee at first.'),
+    I('Kentucky', `Kentucky declared itself neutral in 1861 but stayed in the Union, so it starts as a Union region. Confederate armies may not march into it until fall 1861, when Polk really invaded.`, 'Shields the Union\'s Ohio River border at first.', 'Blocks the Confederacy\'s shortest road north from Tennessee.'),
     I('Winter', `Attacks in winter fight at ${Math.round(RULES.winterAttack * 100)}% strength, and every army loses ${Math.round(RULES.winterLoss * 100)}% of its men to sickness.`, 'A good time to rest and recruit.', 'Bad for attacking.'),
   ]),
   S('map', 'The map', 'Each circle is one region. Lines show which regions are next to each other.', [
@@ -88,7 +95,12 @@ export const GUIDE = [
 ];
 
 export const FAQ = [
-  ['Why can\'t my army move?', 'It already moved this season (its card says "done"). Every army gets one move a season; Jackson\'s gets two.'],
+  ['Why can only some of my armies move?', 'Every army gets one move a season (Stonewall Jackson\'s gets two). Once it has moved it shows "done" until next season. The strip above the map tells you how many can still move, and Next ready army finds them. In spring and summer 1861 Confederate armies may not enter Kentucky, so it gets no ring.'],
+  ['Do I have to move every army?', 'No. An army that stays put digs in (stronger on defense) and rests (spirit comes back). Waiting is often the right call.'],
+  ['Where do new troops come from? Are new armies created?', `Every season new men join your recruit pool, from the regions you hold (top bar: Recruits). They aren't on the map until you spend them: +${RULES.recruit.men}k to an existing army ($${RULES.recruit.cost} million, on the Armies or Government tab), or raise a whole new army of ${RULES.raise.men}k on the Government tab ($${RULES.raise.cost} million and 1 order, led by a free general). The computer raises armies the same way.`],
+  ['What is the garrison number on a region?', 'Local troops and forts. They defend the region when no army is there, but they never move, so they have no chip on the map.'],
+  ['Why did my army get smaller after it took a region?', `It left men behind to hold it: ${RULES.occupy.normal}k for most regions, ${RULES.occupy.key}k for a key objective. They become that region's garrison.`],
+  ['Why did two of my armies attack together?', 'When you attack, every one of your armies in that region that can still move joins in. A plain move takes only the army you picked.'],
   ['Why can\'t I recruit?', `You need $${RULES.recruit.cost} million and ${RULES.recruit.men}k in the recruit pool, the army must be under ${RULES.maxMen}k, and it must be in supply.`],
   ['What does the % over a region mean?', 'Your chance to win if you attack it now, counting men, spirit, generals, forts and digging in. Luck can swing a battle about 25% either way.'],
   ['My army says "cut off". What do I do?', 'Retake a region that links it back to your own land, or march it home. It loses men every season it stays cut off.'],
@@ -100,19 +112,23 @@ export const FAQ = [
   ['Is my game saved?', 'Yes, after every move, on this phone\'s browser. Continue it from the start screen.'],
 ];
 
-export const UPDATED = '2026-12-19';
+export const UPDATED = '2026-12-21';
 export const WHATS_NEW = CHANGELOG.map(c => `${c.v}: ${c.text}`);
 
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const section = s => `<h3 id="g-${s.id}">${esc(s.title)}</h3>${s.intro ? `<p>${esc(s.intro)}</p>` : ''}
+  ${s.items.map(i => `<div class="item"><b>${esc(i.name)}.</b> ${esc(i.what)}${i.helps ? `<div class="hl">Helps: ${esc(i.helps)}</div>` : ''}${i.hurts ? `<div class="hu">Hurts: ${esc(i.hurts)}</div>` : ''}</div>`).join('')}`;
 export function guideHTML() {
-  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   return `<div class="pad guide">
     <div class="row"><h1 class="grow">How to play</h1><button class="primary guide-close" data-act="guide-close">Back</button></div>
     <p class="muted">House Divided ${VERSION} · updated ${UPDATED}</p>
-    <div class="card"><b>What's new</b>${WHATS_NEW.slice(0, 3).map(w => `<div class="muted">${esc(w)}</div>`).join('')}</div>
-    ${GUIDE.map(s => `<h3 id="g-${s.id}">${esc(s.title)}</h3>${s.intro ? `<p>${esc(s.intro)}</p>` : ''}
-      ${s.items.map(i => `<div class="item"><b>${esc(i.name)}.</b> ${esc(i.what)}${i.helps ? `<div class="hl">Helps: ${esc(i.helps)}</div>` : ''}${i.hurts ? `<div class="hu">Hurts: ${esc(i.hurts)}</div>` : ''}</div>`).join('')}`).join('')}
+    <div class="toc">${[...GUIDE.slice(0, 1), { id: 'faq', title: 'Questions' }, ...GUIDE.slice(1)].map(s => `<button class="small" data-act="guide-jump" data-sec="${s.id}">${esc(s.title)}</button>`).join('')}</div>
+    ${section(GUIDE[0])}
     <h3 id="g-faq">Questions</h3>
-    ${FAQ.map(([q, a]) => `<div class="item"><b>${esc(q)}</b><div>${esc(a)}</div></div>`).join('')}
+    <p class="muted">Tap a question to see the answer.</p>
+    ${FAQ.map(([q, a]) => `<details class="faq"><summary>${esc(q)}</summary><div>${esc(a)}</div></details>`).join('')}
+    ${GUIDE.slice(1).map(section).join('')}
+    <div class="card"><b>What's new</b>${WHATS_NEW.slice(0, 3).map(w => `<div class="muted">${esc(w)}</div>`).join('')}</div>
     <p><button class="primary guide-close" data-act="guide-close">Back to the game</button></p>
   </div>`;
 }

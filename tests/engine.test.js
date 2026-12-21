@@ -349,3 +349,9 @@ test('achievements are earned at the end of a war', () => {
   assert.ok(!got.includes('dixie'));
   assert.equal(new Set(ACHIEVEMENTS.map(a => a.id)).size, ACHIEVEMENTS.length);
 });
+
+test('Confederate armies may not enter neutral Kentucky before fall 1861', () => {
+  const s = createGame({ side: 'CSA', seed: 4 });
+  const nsh = s.armies.find(a => a.region === 'NSH');
+  assert.equal(moveArmy(s, nsh.id, 'KY').ok, false);
+});

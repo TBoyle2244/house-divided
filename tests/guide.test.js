@@ -18,7 +18,7 @@ test('guide numbers match the rules', () => {
 
 test('every policy and feature is in the guide', () => {
   for (const p of Object.values(POLICIES)) assert.ok(text.includes(p.name), p.name);
-  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband', 'Later starts', '1862', '1863', '1864', 'Scorecard', 'Achievements', 'Van Dorn', 'Buford died', 'Pine Mountain']) {
+  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband', 'Later starts', '1862', '1863', '1864', 'Scorecard', 'Achievements', 'Van Dorn', 'Buford died', 'Pine Mountain', 'Quick start', 'Next ready army', 'Where do new troops come from', 'garrison number', 'attack together']) {
     assert.ok(text.includes(w) || GUIDE.some(s => s.title.includes(w)), w);
   }
 });
@@ -35,7 +35,7 @@ test('guide renders, with What\'s new for this version', () => {
 test('every ? button points at a real guide section', () => {
   const ui = fs.readFileSync('js/ui/app.js', 'utf8');
   const ids = new Set(GUIDE.map(s => s.id));
-  for (const m of ui.matchAll(/data-sec="([a-z]+)"/g)) assert.ok(ids.has(m[1]), m[1]);
+  for (const m of ui.matchAll(/data-sec="([a-z]+)"/g)) assert.ok(ids.has(m[1]) || m[1] === 'faq', m[1]);
 });
 
 test('index.html loads this version', () => {
