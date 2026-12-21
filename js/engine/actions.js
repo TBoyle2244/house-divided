@@ -132,7 +132,7 @@ export const POLICIES = {
       s.recognition = clamp(s.recognition + RULES.emancipation.recognition, 0, RULES.emancipation.cap);
     } },
   draft: { side: 'USA', name: 'Enrollment Act (draft)', cost: 0, from: RULES.draft.from,
-    what: `The first national draft. ${RULES.draft.men}k recruits now and ${RULES.draft.perSeason}k more each season, but will ${RULES.draft.will}, and the July 1863 riots may follow.`,
+    what: `The first national draft. ${RULES.draft.men}k recruits now and ${RULES.draft.perSeason}k more each season. The backlash comes in July 1863: the New York draft riots cost Union will.`,
     run: s => { s.flags.draft = true; s.sides.USA.manpower += RULES.draft.men; addWill(s, 'USA', RULES.draft.will); } },
   envoys: { side: 'CSA', name: 'Send envoys to Europe', cost: RULES.envoys.cost, repeat: true,
     what: `Lobby Britain and France. Recognition +${RULES.envoys.gain}. At 100 they recognize the Confederacy: +$${RULES.recognized.money} million, blockade ${RULES.recognized.blockade}, will +${RULES.recognized.will}.`,

@@ -25,7 +25,7 @@ export const RULES = {
   gunboats: { cost: 30, from: 2, bonus: 1.2 },
   landing: { cost: 30, men: 12, from: 4 },
   emancipation: { from: 6, will: -4, recognition: -40, cap: 40, usct: 8, usctFrom: 8, csaIncome: 0.9 },
-  draft: { from: 8, men: 30, perSeason: 4, will: -3 },
+  draft: { from: 8, men: 30, perSeason: 4, will: 0 }, // the backlash is the Draft Riots event (summer 1863)
   conscription: { from: 4, men: 25, perSeason: 4, will: -2 },
   printMoney: { money: 30, will: -3 },
   recognized: { money: 60, blockade: -30, will: 15, unionWill: -10 },
