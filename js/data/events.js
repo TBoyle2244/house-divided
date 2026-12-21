@@ -2,6 +2,9 @@
 // will / money / men: changes for each side. blockade, recognition: changes to those meters.
 // choice: the named side decides; the computer picks option 0 when it is not your side.
 // when(state): optional test; the event is skipped when it returns false.
+// act on an option: a real action as well as the effects. 'enact:<policy>' passes that law at no cost,
+// 'fire:<general>' removes him from command (his old army gets 'next' if that general is free),
+// 'replace:<general>:<new>' puts the new general in his place.
 
 export const EVENTS = [
   { turn: 0, title: 'Fort Sumter', date: 'April 12, 1861',
@@ -65,7 +68,7 @@ export const EVENTS = [
   { turn: 9, title: 'New York Draft Riots', date: 'July 13–16, 1863',
     text: 'Mobs in New York City attack the draft office and murder Black New Yorkers. Troops just back from Gettysburg restore order.',
     when: s => s.flags.draft,
-    effects: { will: { USA: -4 } } },
+    effects: { will: { USA: -2 } } },
   { turn: 9, title: 'Prisoner exchanges break down', date: 'Summer 1863', choice: 'USA',
     when: s => s.flags.emancipation,
     text: 'The Confederacy says captured Black Union soldiers will be enslaved or killed, not exchanged. Grant and Lincoln must decide whether to keep trading prisoners.',
@@ -103,4 +106,50 @@ export const EVENTS = [
   { turn: 16, title: 'Black Confederate soldiers?', date: 'March 13, 1865',
     text: 'Desperate for men, the Confederate Congress votes to enlist enslaved men as soldiers, without promising them freedom. Almost none ever serve.',
     effects: { men: { CSA: 3 }, will: { CSA: -2 } } },
+
+  // ---------- Big decisions (added in 0.6.0) ----------
+  { turn: 4, title: 'A Confederate draft?', date: 'April 16, 1862', choice: 'CSA', when: s => !s.flags.conscription,
+    text: 'The one-year enlistments of 1861 are running out just as Union armies push into Tennessee and toward Richmond. President Davis asks Congress for the first draft in American history: every white man from 18 to 35 must serve.',
+    options: [
+      { label: 'Pass the Conscription Act', text: 'What really happened. A big boost in recruits now and every season, but "a rich man\'s war and a poor man\'s fight" angers many.', act: 'enact:conscription' },
+      { label: 'Rely on volunteers', text: 'Keeps the people happier, but your army stays small. You can still pass it later on the Government tab. (What-if)', effects: { will: { CSA: 1 } } },
+    ] },
+  { turn: 6, title: 'After Antietam: free the slaves?', date: 'September 22, 1862', choice: 'USA',
+    when: s => !s.flags.emancipation && s.lastWin.USA >= s.turn - 1,
+    text: 'Lincoln has kept a draft proclamation in his desk all summer, waiting for a victory so it would not look like desperation. Now the Union has one. Freeing the slaves in rebel states would change the war, but border states and many Democrats are against it.',
+    options: [
+      { label: 'Issue the Emancipation Proclamation', text: 'What really happened. Black men can enlist, Europe can no longer side with the South, and the war becomes a war against slavery. Some Northern voters are angry.', act: 'enact:emancipation' },
+      { label: 'Wait', text: 'Avoids a fight at home before the elections. You can still issue it later on the Government tab after a victory. (What-if)', effects: { will: { USA: 1 } } },
+    ] },
+  { turn: 6, title: 'Fire McClellan?', date: 'November 5, 1862', choice: 'USA', when: s => s.gens.mcclellan && s.gens.mcclellan.status === 'army',
+    text: 'George McClellan built a superb army but will not use it. After Antietam he let Lee escape and sat still for six weeks. Lincoln: "He has got the slows." McClellan is also a Democrat who openly opposes emancipation.',
+    options: [
+      { label: 'Fire him', text: 'What really happened. Ambrose Burnside takes his army if he is free, and you lose McClellan\'s gift for resting and rebuilding an army. He will run against Lincoln in 1864.', act: 'fire:mcclellan:burnside' },
+      { label: 'Keep him', text: 'His army stays organized and rested, but he rarely attacks. (What-if)', effects: {} },
+    ] },
+  { turn: 8, title: 'A Union draft?', date: 'March 3, 1863', choice: 'USA', when: s => !s.flags.draft,
+    text: 'Volunteering has dried up after two years of slaughter. Congress can pass the Enrollment Act: every man from 20 to 45 can be drafted, but a man can pay $300 or hire a substitute to stay home.',
+    options: [
+      { label: 'Pass the Enrollment Act', text: 'What really happened. Recruits now and every season, but the $300 rule enrages working men, and riots may follow.', act: 'enact:draft' },
+      { label: 'Keep asking for volunteers', text: 'Avoids trouble in the cities, but your recruit pool shrinks. You can still pass it later on the Government tab. (What-if)', effects: { will: { USA: 1 } } },
+    ] },
+  { turn: 11, title: 'Lincoln\'s Ten Percent Plan', date: 'December 8, 1863', choice: 'USA',
+    text: 'Lincoln offers a way back: pardon for most Confederates who swear loyalty, and a state can rejoin the Union once 10% of its 1860 voters take the oath and accept the end of slavery. Radical Republicans call it far too soft.',
+    options: [
+      { label: 'Offer the Ten Percent Plan', text: 'What really happened. Some tired Southerners take the offer.', effects: { will: { CSA: -3 } } },
+      { label: 'Demand harsh terms', text: 'Radicals cheer, but Southerners decide they have nothing to lose by fighting on. (What-if)', effects: { will: { USA: 2, CSA: 3 } } },
+    ] },
+  { turn: 11, title: 'Cleburne\'s proposal', date: 'January 2, 1864', choice: 'CSA',
+    text: 'General Patrick Cleburne, one of the South\'s best division commanders, tells the generals of the Army of Tennessee that the South is running out of men. He proposes arming enslaved men and freeing those who fight. Many officers are horrified, since slavery is what the Confederacy was founded to protect.',
+    options: [
+      { label: 'Suppress it', text: 'What really happened. Davis orders the proposal kept secret, and Cleburne is never promoted again.', effects: {} },
+      { label: 'Arm enslaved men', text: 'Thousands of new soldiers, but it splits the South over the reason it went to war. (What-if)', effects: { men: { CSA: 15 }, will: { CSA: -5 }, recognition: 5 } },
+    ] },
+  { turn: 13, title: 'Replace Johnston with Hood?', date: 'July 17, 1864', choice: 'CSA',
+    when: s => s.gens.jejohnston && s.gens.jejohnston.status === 'army' && s.gens.hood && s.gens.hood.status === 'pool',
+    text: 'Joseph E. Johnston has fallen back almost to Atlanta without a big battle, saving his army but giving up north Georgia. Davis, who distrusts him, can hand the army to John Bell Hood, a fighter who has lost the use of an arm and a leg.',
+    options: [
+      { label: 'Give the army to Hood', text: 'What really happened. Hood attacks at once. Brave, but costly.', act: 'replace:jejohnston:hood' },
+      { label: 'Keep Johnston', text: 'Johnston keeps digging in, but people wonder whether he will ever fight. (What-if)', effects: { will: { CSA: -1 } } },
+    ] },
 ];

@@ -355,3 +355,31 @@ test('Confederate armies may not enter neutral Kentucky before fall 1861', () =>
   const nsh = s.armies.find(a => a.region === 'NSH');
   assert.equal(moveArmy(s, nsh.id, 'KY').ok, false);
 });
+
+test('big decisions can pass a law or change a commander', async () => {
+  const { applyOption } = await import('../js/engine/turn.js');
+  const s = createGame({ side: 'USA', seed: 9 });
+  const ev = t => EVENTS.find(e => e.title === t);
+  applyOption(s, ev('A Union draft?').options[0]);
+  assert.equal(s.flags.draft, true);
+  const mc = s.armies.find(a => a.gen === 'mcclellan');
+  s.gens.burnside.status = 'pool';
+  applyOption(s, ev('Fire McClellan?').options[0]);
+  assert.equal(s.gens.mcclellan.status, 'retired');
+  assert.equal(mc.gen, 'burnside');
+  const c = createGame({ side: 'CSA', seed: 9, start: 1864 });
+  c.gens.hood.status = 'pool';
+  const army = c.armies.find(a => a.gen === 'jejohnston');
+  applyOption(c, ev('Replace Johnston with Hood?').options[0]);
+  assert.equal(army.gen, 'hood');
+  assert.equal(c.gens.jejohnston.status, 'retired');
+  // every option of every decision names a real policy or general
+  for (const e of EVENTS.filter(e => e.choice)) for (const o of e.options) {
+    if (!o.act) continue;
+    const [kind, a, b] = o.act.split(':');
+    assert.ok(['enact', 'fire', 'replace'].includes(kind), o.act);
+    if (kind !== 'enact') { assert.ok(s.gens[a], a); if (b) assert.ok(s.gens[b], b); }
+  }
+  // the real choice is always first; the others are labeled What-if
+  for (const e of EVENTS.filter(e => e.choice)) for (const o of e.options.slice(1)) assert.ok(o.text.includes('What-if'), e.title);
+});

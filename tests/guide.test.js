@@ -18,7 +18,7 @@ test('guide numbers match the rules', () => {
 
 test('every policy and feature is in the guide', () => {
   for (const p of Object.values(POLICIES)) assert.ok(text.includes(p.name), p.name);
-  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband', 'Later starts', '1862', '1863', '1864', 'Scorecard', 'Achievements', 'Van Dorn', 'Buford died', 'Pine Mountain', 'Quick start', 'Next ready army', 'Where do new troops come from', 'garrison number', 'attack together', 'Playing the South', 'Check for updates']) {
+  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband', 'Later starts', '1862', '1863', '1864', 'Scorecard', 'Achievements', 'Van Dorn', 'Buford died', 'Pine Mountain', 'Quick start', 'Next ready army', 'Where do new troops come from', 'garrison number', 'attack together', 'Playing the South', 'Check for updates', 'firing McClellan', 'Ten Percent Plan', 'Cleburne', 'Hood', 'Conscription Act']) {
     assert.ok(text.includes(w) || GUIDE.some(s => s.title.includes(w)), w);
   }
 });

@@ -6,6 +6,7 @@ import { newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, add
 import { checkVictory, finalVerdict } from './victory.js';
 import { aiTurn } from './ai.js';
 import { suppliedSet } from './supply.js';
+import { POLICIES } from './actions.js';
 
 // Money a side earns each season, before upkeep.
 export function income(state, side) {
@@ -70,7 +71,7 @@ export function beginTurn(state) {
   for (const e of EVENTS.filter(e => e.turn === state.turn)) {
     if (e.when && !e.when(state)) continue;
     if (e.choice) {
-      if (isAI(state, e.choice)) { applyEffects(state, e.options[0].effects); state.news.push({ title: e.title, date: e.date, text: `${e.text} ${SIDE_NAME[e.choice]} chose: ${e.options[0].label}.` }); }
+      if (isAI(state, e.choice)) { applyOption(state, e.options[0]); state.news.push({ title: e.title, date: e.date, text: `${e.text} ${SIDE_NAME[e.choice]} chose: ${e.options[0].label}.` }); }
       else state.pending.push(e.title);
     } else {
       applyEffects(state, e.effects);
@@ -78,6 +79,22 @@ export function beginTurn(state) {
     }
   }
   checkRecognition(state);
+}
+
+// An option's effects, plus its real action if it has one (see act in data/events.js).
+export function applyOption(state, o) {
+  applyEffects(state, o.effects);
+  if (!o.act) return;
+  const [kind, a, b] = o.act.split(':');
+  if (kind === 'enact' && POLICIES[a] && !state.flags[a]) POLICIES[a].run(state);
+  if (kind === 'fire' || kind === 'replace') {
+    const army = state.armies.find(x => x.gen === a);
+    state.gens[a].status = 'retired'; // removed from command for good, as really happened
+    if (army) {
+      army.gen = null;
+      if (b && state.gens[b] && state.gens[b].status === 'pool') { army.gen = b; state.gens[b].status = 'army'; }
+    }
+  }
 }
 
 export function pendingEvent(state) {
@@ -88,7 +105,7 @@ export function chooseEvent(state, option) {
   if (!e) return { ok: false, error: 'Nothing to decide.' };
   const o = e.options[option];
   if (!o) return { ok: false, error: 'Pick an option.' };
-  applyEffects(state, o.effects);
+  applyOption(state, o);
   state.pending.shift();
   log(state, `${e.title}: ${o.label}.`, 'policy');
   checkRecognition(state);
