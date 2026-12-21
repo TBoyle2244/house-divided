@@ -1,0 +1,9 @@
+{
+  "name": "house-divided",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "sim": "node tools/sim.mjs"
+  }
+}

@@ -1,0 +1,55 @@
+// Every number the game plays by. The How to Play guide reads these, so change them here only.
+export const RULES = {
+  orders: 2,                 // government orders a season (raise an army, change a general, policies)
+  unsupplied: { men: 0.1, morale: 10 }, // losses each season for an army cut off from home
+  recruit: { men: 10, cost: 20 },
+  raise: { men: 15, cost: 35 },
+  maxArmies: 7,
+  maxMen: 120,               // largest army one general can lead (thousands)
+  upkeep: 0.4,               // $ millions per 1,000 men each season
+  baseIncome: { USA: 13, CSA: 12 },  // money from the rest of each nation, beyond the map
+  baseMen: { USA: 6, CSA: 3 },
+  rest: 10,                  // spirit regained by an army that does not attack in a season
+  organizerRest: 10,         // extra rest for an organizer general
+  defenseEdge: 1.2,          // rifled muskets: every defender fights 20% harder
+  siegeFort: 0.5,            // share of a fort's bonus that still counts against a siege
+  dugIn: 1.25,               // defense bonus for an army that stayed put last season
+  homeGround: 1.15,          // Confederate armies defend their own land 15% harder
+  winterAttack: 0.8,         // attackers fight at 80% in winter
+  kentuckyNeutral: 2,        // nobody may enter Kentucky before fall 1861 (it declared itself neutral)
+  winterLoss: 0.03,          // share of men lost to sickness every winter
+  attack: { base: 0.75, perStar: 0.1 },
+  envoys: { cost: 10, gain: 8 },
+  navy: { cost: 25, gain: 5, max: 80 },
+  blockadeDrift: 2,          // the Union navy grows a little every season anyway
+  gunboats: { cost: 30, from: 2, bonus: 1.2 },
+  landing: { cost: 30, men: 12, from: 4 },
+  emancipation: { from: 6, will: -4, recognition: -40, cap: 40, usct: 8, usctFrom: 8, csaIncome: 0.9 },
+  draft: { from: 8, men: 30, perSeason: 4, will: -3 },
+  conscription: { from: 4, men: 25, perSeason: 4, will: -2 },
+  printMoney: { money: 30, will: -3 },
+  recognized: { money: 60, blockade: -30, will: 15, unionWill: -10 },
+  garrison: { base: 6, key: 10, capital: 15, regrow: 2 }, // local troops and forts (thousands) in home regions
+  occupy: { normal: 5, key: 8 }, // men an army leaves behind to hold each enemy region it takes
+  occupied: 0.2,             // will lost each season for every home region the enemy holds
+  erode: 2,                  // a garrison on conquered land with no friendly army in or next to it loses this much (k) a season
+  occupiedIncome: 0.25,      // share of a conquered region's income the new owner gets (and no recruits)
+  generals: { winsToGrow: 3, max: 5, wound: 0.06, killed: 0.02, woundSeasons: 1, politicalIdle: 0.5 },
+  vision: { army: 2, cavalry: 3, region: 1 }, // how many regions away you can see enemy armies
+  capture: { normal: 0.5, key: 3, capital: 15 },
+  weariness: { from: 4, USA: 0.25, CSA: 0.5 }, // will lost each season once the war drags on
+  election: { turn: 14, need: 42 },
+  lastTurn: 16,
+  keysToWin: 4,
+  start: {
+    USA: { money: 60, manpower: 40, will: 60 },
+    CSA: { money: 30, manpower: 30, will: 77 },
+    blockade: 10, recognition: 20,
+  },
+};
+
+export const DIFFICULTY = {
+  easy: { label: 'Easy', player: 1.25, ai: 0.85, note: 'Your income +25%, the computer\'s -15%.' },
+  normal: { label: 'Normal', player: 1, ai: 1, note: 'Both sides play by the same numbers.' },
+  hard: { label: 'Hard', player: 0.9, ai: 1.15, note: 'Your income -10%, the computer\'s +15%.' },
+};

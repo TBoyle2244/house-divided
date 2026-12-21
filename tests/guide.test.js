@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { GUIDE, FAQ, UPDATED, WHATS_NEW, guideHTML } from '../js/ui/guide.js';
+import { RULES } from '../js/engine/rules.js';
+import { POLICIES } from '../js/engine/actions.js';
+import { VERSION, CHANGELOG } from '../js/version.js';
+
+const text = JSON.stringify(GUIDE) + JSON.stringify(FAQ);
+
+test('guide numbers match the rules', () => {
+  for (const s of [`$${RULES.recruit.cost} million`, `${RULES.recruit.men}k`, `$${RULES.raise.cost} million`, `${RULES.maxMen}k`, `${RULES.maxArmies} armies`,
+    `${RULES.orders} government orders`, `$${RULES.upkeep} million`, `${RULES.garrison.capital}k`, `${RULES.occupy.normal}k`, `under ${RULES.election.need}`,
+    `${RULES.keysToWin} of the 7`, `${Math.round(RULES.winterAttack * 100)}%`, `+${Math.round((RULES.dugIn - 1) * 100)}%`, `${RULES.generals.politicalIdle} will`, `${Math.round(RULES.generals.wound * 100)}% chance`]) {
+    assert.ok(text.includes(s), `guide should mention ${s}`);
+  }
+});
+
+test('every policy and feature is in the guide', () => {
+  for (const p of Object.values(POLICIES)) assert.ok(text.includes(p.name), p.name);
+  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband', 'Later starts', '1862', '1863', '1864', 'Scorecard', 'Achievements', 'Van Dorn', 'Buford died', 'Pine Mountain']) {
+    assert.ok(text.includes(w) || GUIDE.some(s => s.title.includes(w)), w);
+  }
+});
+
+test('guide renders, with What\'s new for this version', () => {
+  const html = guideHTML();
+  for (const s of GUIDE) assert.ok(html.includes(`id="g-${s.id}"`));
+  assert.ok(FAQ.length >= 6);
+  assert.ok(WHATS_NEW[0].startsWith(VERSION));
+  assert.equal(CHANGELOG[0].v, VERSION);
+  assert.match(UPDATED, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('every ? button points at a real guide section', () => {
+  const ui = fs.readFileSync('js/ui/app.js', 'utf8');
+  const ids = new Set(GUIDE.map(s => s.id));
+  for (const m of ui.matchAll(/data-sec="([a-z]+)"/g)) assert.ok(ids.has(m[1]), m[1]);
+});
+
+test('index.html loads this version', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  for (const m of html.matchAll(/\?v=([\d.]+)/g)) assert.equal(m[1], VERSION);
+});
