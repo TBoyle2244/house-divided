@@ -12,7 +12,7 @@ import { serialize, deserialize } from '../engine/save.js';
 import { mapSVG, shortName } from './map.js';
 import { guideHTML } from './guide.js';
 import { VERSION } from '../version.js';
-import { SCENARIOS } from '../data/scenarios.js';
+import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
 
 const KEY = 'house-divided-save';
@@ -41,8 +41,39 @@ function achievementsHTML(highlight = []) {
   return ACHIEVEMENTS.map(a => `<div class="ach ${have.includes(a.id) ? 'got' : ''} ${highlight.includes(a.id) ? 'new' : ''}">
     <span class="medal">${have.includes(a.id) ? '★' : '☆'}</span><div><b>${a.name}</b>${highlight.includes(a.id) ? ' <span class="tag">New</span>' : ''}<div class="muted">${a.text}</div></div></div>`).join('');
 }
+// ---------- Tutorial: walks a new player through a first season, one real step at a time ----------
+const TUT_KEY = 'house-divided-tutorial';
+function tutStep() { try { const v = localStorage.getItem(TUT_KEY); return v === null ? 0 : v === 'off' ? null : +v; } catch (e) { return null; } }
+function setTut(v) { try { localStorage.setItem(TUT_KEY, v === null ? 'off' : String(v)); } catch (e) { /* private mode */ } }
+const TUT = [
+  { title: 'Welcome, General', text: 'This tutorial walks you through your first season, one step at a time. You can turn it off any time from the Menu or the start screen.', next: true },
+  { title: 'Step 1: Pick an army', text: 'Tap one of your army chips on the map, or tap Next ready army. Each chip is one army; the number is its men in thousands.', done: () => !!armyById(game, ui.armyId) },
+  { title: 'Step 2: Move it', text: 'Gold rings show where the picked army can go. A ring with a % is an enemy to attack, and the % is your chance to win. For now, tap a ring with no % to move, or a ring with a good % (60% or more) to attack.', done: () => armiesOf(game, game.side).some(a => a.moved || a.fought) },
+  { title: 'Step 3: Each army moves once', text: 'That army is done for this season. Your other armies can still move. Armies that stay put dig in (+25% on defense) and rest, which is often the smart choice. Now open the Armies tab at the bottom.', done: () => ui.tab === 'armies' },
+  { title: 'Step 4: Add new troops', text: 'New men arrive in your recruit pool every season, but they aren\'t on the map until you use them. Tap +10k under one of your armies.', done: () => ui.tutRecruited },
+  { title: 'Step 5: The government', text: 'Open the Government tab. Here you raise new armies, change generals and pass laws. Each of those uses 1 of your 2 orders a season.', done: () => ui.tab === 'gov' },
+  { title: 'Step 6: End the season', text: 'When you are done, tap End season at the bottom right. The enemy moves, real events happen, and a newspaper tells you what changed.', done: () => game.turn > (ui.tutTurn ?? game.turn) },
+  { title: 'Step 7: Read the news', text: 'Each season opens with a newspaper and the enemy\'s moves. Arrows on the map show where the enemy went. Big decisions pop up as cards: read both advisors, then choose.', next: true },
+  { title: 'You\'re ready', text: 'Keep your will up, take or hold the key cities, and don\'t throw armies at bad odds. The ? buttons and the Menu open the full guide any time. Good luck.', next: true, last: true },
+];
+// A new war with the tutorial on starts it again from the top.
+function tutRestart() { if (tutStep() !== null) setTut(0); ui.tutTurn = undefined; ui.tutRecruited = false; }
+function tutAdvance() {
+  let st = tutStep();
+  if (st === null || !game) return;
+  if (st === 6 && ui.tutTurn === undefined) ui.tutTurn = game.turn;
+  while (st !== null && st < TUT.length && TUT[st].done && TUT[st].done()) { st++; if (st === 6) ui.tutTurn = game.turn; }
+  setTut(st >= TUT.length ? null : st);
+}
+function coachHTML() {
+  const st = tutStep();
+  if (st === null || !game || game.over || !TUT[st]) return '';
+  const t = TUT[st];
+  return `<div class="coach"><div class="row"><b class="grow">${t.title}</b><span class="muted">${st + 1}/${TUT.length}</span></div><div>${t.text}</div>
+    <div class="row" style="margin-top:6px">${t.next ? `<button class="small primary" data-act="tut-next">${t.last ? 'Finish' : 'Next'}</button>` : ''}<button class="small" data-act="tut-off">Turn off tutorial</button></div></div>`;
+}
 const WELCOME_KEY = 'house-divided-welcomed';
-function welcomed() { try { return !!localStorage.getItem(WELCOME_KEY); } catch (e) { return true; } }
+function welcomed() { if (tutStep() !== null) return true; try { return !!localStorage.getItem(WELCOME_KEY); } catch (e) { return true; } }
 // First game only: the four things you need to know to play a season.
 function showWelcome() {
   modal(`<h2>How a season works</h2>
@@ -101,10 +132,14 @@ function startScreen() {
     <p class="muted">${DIFFICULTY[ui.startDiff].note}</p>
     <div class="seg"><button class="${ui.startFog ? 'on' : ''}" data-act="pick-fog" data-fog="1">Fog of war on</button><button class="${ui.startFog ? '' : 'on'}" data-act="pick-fog" data-fog="0">Off</button></div>
     <p class="muted">${ui.startFog ? 'You only see enemy armies near your own armies and land.' : 'You see every enemy army.'}</p>
+    <div class="seg"><button class="${tutStep() !== null ? 'on' : ''}" data-act="tut-set" data-on="1">Tutorial on</button><button class="${tutStep() === null ? 'on' : ''}" data-act="tut-set" data-on="0">Off</button></div>
+    <p class="muted">${tutStep() !== null ? 'A step-by-step guide walks you through your first season.' : 'No tutorial. Turn it on any time.'}</p>
     <h3>Start in</h3>
     <div class="seg">${Object.keys(SCENARIOS).map(y => `<button class="${+ui.startYear === +y ? 'on' : ''}" data-act="pick-year" data-year="${y}">${y}</button>`).join('')}</div>
     <p class="muted">${SCENARIOS[ui.startYear].blurb}</p>
     <button class="primary" data-act="new" style="width:100%;padding:14px">Begin: ${SCENARIOS[ui.startYear].title}</button>
+    <h3>Or play a short mission</h3>
+    <div class="missions">${Object.entries(MISSIONS).map(([id, m]) => `<button class="mission ${m.side}" data-act="mission" data-id="${id}"><b>${m.title}</b><small>${m.side === 'USA' ? 'Union' : 'Confederacy'} · ${m.end - SCENARIOS[m.start].turn + 1} seasons</small><small>${esc(m.blurb)}</small></button>`).join('')}</div>
     <div class="start-help"><button data-act="guide-open" data-sec="quick">How to play</button><button data-act="guide-open" data-sec="faq">Questions (FAQ)</button><button data-act="achievements">Achievements ${achieved().length} of ${ACHIEVEMENTS.length}</button></div>
     <p class="muted">Version ${VERSION} <button class="small" data-act="check-update">Check for updates</button></p>
     <p class="muted" id="update-msg"></p>
@@ -154,7 +189,9 @@ function orderStrip() {
   } else {
     text = `<b>${esc(army.name)}</b> has already moved this season. Every army moves once a season${GENERALS[army.gen] && GENERALS[army.gen].trait === 'fast' ? ' (this one twice)' : ''}; it can move again next season. ${ready.length ? 'Pick another army.' : 'All your armies are done: tap End season.'}`;
   }
-  return `<div class="orders"><div class="grow">${text}</div>${next}</div>`;
+  const m = game.mission && MISSIONS[game.mission];
+  const goal = m ? `<div class="mission-goal"><b>Mission:</b> ${esc(m.goal)} <span class="muted">${m.end - game.turn + 1} season${m.end - game.turn ? 's' : ''} left, including this one.</span></div>` : '';
+  return `${goal}<div class="orders"><div class="grow">${text}</div>${next}</div>`;
 }
 function targetsFor(army) {
   const t = {};
@@ -333,13 +370,44 @@ function showSeasonReport() {
   const mine = game.side;
   const news = (game.news || []).filter(n => !n.side || n.side === mine);
   const fights = game.aiReports || [];
-  modal(`<h2>${seasonName(game.turn)}</h2>
+  modal(`${paperHTML()}
     ${fights.length ? `<h3>The enemy moved</h3>${fights.map(battleHTML).join('')}` : ''}
     ${news.map(n => `<div class="news">${n.date ? `<div class="date">${n.date}</div>` : ''}<b>${esc(n.title)}</b><div>${esc(n.text)}</div></div>`).join('')}
     ${!fights.length && !news.length ? '<p class="muted">A quiet season on the enemy side.</p>' : ''}
     <div class="actions"><button class="primary" data-act="close">To your orders</button></div>`);
   game.aiReports = [];
   save();
+}
+// The front page: last season's biggest story and how the public feels. The papers are the game's own.
+const MOOD = w => (w >= 70 ? 'Confident' : w >= 50 ? 'Steady' : w >= 35 ? 'Uneasy' : 'Despairing');
+function paperHTML() {
+  const me = game.side, foe = enemyOf(me), L = game.lastSeason;
+  const paper = me === 'USA' ? 'The Union Courier' : 'The Southern Dispatch';
+  let head = 'All quiet at the front', sub = 'Both armies rest and drill. The war goes on.';
+  const fights = L ? L.reports.filter(r => !r.skirmish) : [];
+  if (fights.length) {
+    const big = fights.slice().sort((a, b) => (b.aLoss + b.dLoss) - (a.aLoss + a.dLoss))[0];
+    const won = big.winner === me;
+    head = `${won ? (big.decisive ? 'Great victory' : 'Victory') : (big.decisive ? 'Disaster' : 'Defeat')} at ${big.name}`;
+    sub = `${SIDE_NAME[big.winner]} win${big.decisive ? ' decisively' : ''}. ${Math.round(big.aLoss + big.dLoss)},000 men killed, wounded or captured.${fights.length > 1 ? ` ${fights.length - 1} more battle${fights.length > 2 ? 's' : ''} this season.` : ''}`;
+  } else if (L && L.captures.length) {
+    head = L.captures[0].replace(/[.!].*$/, '');
+    sub = L.captures.slice(1).join(' ') || 'The map changes hands.';
+  } else if ((game.news || []).length) {
+    head = game.news[0].title; sub = game.news[0].text;
+  }
+  const mood = side => {
+    const w = game.sides[side].will, before = L ? L.willBefore[side] : w, d = Math.round(w - before);
+    return `<b>${MOOD(w)}</b> ${d > 0 ? `(up ${d})` : d < 0 ? `(down ${-d})` : '(no change)'}`;
+  };
+  return `<div class="paper">
+    <div class="mast">${paper}</div>
+    <div class="dateline"><span>${seasonName(game.turn)}</span><span>Price: 5 cents</span></div>
+    <div class="headline">${esc(head)}</div>
+    <div class="sub">${esc(sub)}</div>
+    <div class="mood"><span>Public mood at home: ${mood(me)}</span><span>In the ${SIDE_NAME[foe]}: ${mood(foe)}</span></div>
+    <div class="muted small-print">A newspaper made up for the game.</div>
+  </div>`;
 }
 function scoreHTML() {
   const sc = scorecard(game);
@@ -434,6 +502,7 @@ function onClick(e) {
       <button data-act="guide-open" data-sec="quick">Quick start: your first season</button>
       <button data-act="guide-open">How to play: every rule</button>
       <button data-act="guide-open" data-sec="faq">Questions (FAQ)</button>
+      <button data-act="tut-toggle">${tutStep() !== null ? 'Turn the tutorial off' : 'Turn the tutorial on (starts at step 1)'}</button>
       <button data-act="welcome-again">Show the welcome tips again</button>
       <button data-act="score">You vs. history</button>
       <button data-act="achievements">Achievements</button>
@@ -450,10 +519,15 @@ function onClick(e) {
       const a = ready[(i + 1) % ready.length]; ui.armyId = a.id; ui.region = a.region; return render();
     }
     case 'welcome-done': try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) { /* private mode */ } closeModal(); if (ui.welcomeAgain) { ui.welcomeAgain = false; return; } return showSeasonReport();
+    case 'mission': { tutRestart(); ui.undo = []; ui.showEnemy = false; game = createGame({ mission: el.dataset.id, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome(); }
+    case 'tut-set': setTut(el.dataset.on === '1' ? 0 : null); ui.tutTurn = undefined; return render();
+    case 'tut-toggle': setTut(tutStep() !== null ? null : 0); ui.tutTurn = undefined; ui.tutRecruited = false; closeModal(); return render();
+    case 'tut-off': setTut(null); toast('Tutorial off. Turn it back on from the Menu.'); return render();
+    case 'tut-next': { const st = tutStep(); setTut(st + 1 >= TUT.length ? null : st + 1); return render(); }
     case 'pick-year': ui.startYear = +el.dataset.year; return render();
     case 'achievements': return modal(`<h2>Achievements</h2><p class="muted">Earned at the end of a war, kept on this phone. ${achieved().length} of ${ACHIEVEMENTS.length}.</p>${achievementsHTML()}<div class="actions"><button class="primary" data-act="close">Close</button></div>`);
     case 'pick-fog': ui.startFog = el.dataset.fog === '1'; return render();
-    case 'new': ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog, start: ui.startYear }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome();
+    case 'new': tutRestart(); ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog, start: ui.startYear }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome();
     case 'continue': ui.undo = []; game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
     case 'quit': closeModal(); game = null; return render();
     case 'tab': ui.tab = el.dataset.tab; ui.guideFrom = null; window.scrollTo(0, 0); return render();
@@ -465,7 +539,7 @@ function onClick(e) {
     case 'pick-army': { const a = armyById(game, +el.dataset.id); if (a && a.side === game.side) { ui.armyId = a.id; ui.region = a.region; render(); } return; }
     case 'goto': ui.tab = 'map'; tapRegion(el.dataset.region); return;
     case 'attack': { closeModal(); const a = armyById(game, ui.armyId); if (a) doAct(() => moveArmy(game, a.id, el.dataset.to, { plan: el.dataset.plan })); return; }
-    case 'recruit': return doAct(() => recruit(game, game.side, +el.dataset.id));
+    case 'recruit': return doAct(() => { const r = recruit(game, game.side, +el.dataset.id); if (r.ok) ui.tutRecruited = true; return r; });
     case 'raise': return doAct(() => raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value));
     case 'assign': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return doAct(() => changeGeneral(game, game.side, +sel.value, el.dataset.gen)); }
     case 'policy': { const id = el.dataset.id; const t = $(`#target-${id}`); return doAct(() => enactPolicy(game, game.side, id, t ? t.value : undefined)); }
@@ -484,7 +558,8 @@ export function render() {
   if (!game) { app.innerHTML = startScreen(); return; }
   const tabs = [['map', 'Map'], ['armies', 'Armies'], ['gov', 'Government'], ['log', 'Diary']];
   const body = { map: mapTab, armies: armiesTab, gov: govTab, log: logTab }[ui.tab] || mapTab;
-  app.innerHTML = `${topBar()}${body()}
+  tutAdvance();
+  app.innerHTML = `${topBar()}${coachHTML()}${body()}
     <nav class="tabs"><div class="in">${tabs.map(([k, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}
     <button class="end" data-act="end" ${game.over ? 'disabled' : ''}>End season</button></div></nav>`;
 }

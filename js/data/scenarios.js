@@ -94,3 +94,38 @@ export const REAL_CAPTURES = {
   CHS: { turn: 15, date: 'February 18, 1865' },
   RIC: { turn: 16, date: 'April 3, 1865' },
 };
+
+// Missions: short games of two or three seasons with one goal, built on a later start.
+// check(state): true once the goal is met. The mission ends then, or fails at the end of season end.
+export const MISSIONS = {
+  vicksburg: {
+    title: 'Vicksburg, 1863', side: 'USA', start: 1863, end: 9,
+    goal: 'Take Vicksburg by the end of summer 1863.',
+    fail: 'The Mississippi stays closed. (Grant really took it on July 4, 1863.)',
+    blurb: 'You are Grant. Vicksburg sits on high bluffs over the Mississippi, the last big Confederate fortress on the river. Two seasons.',
+    setup: s => { const p = s.armies.find(a => a.region === 'VIC' && a.side === 'CSA'); if (p) p.men += 10; },
+    check: s => s.owner.VIC === 'USA',
+  },
+  gettysburg: {
+    title: 'Gettysburg, 1863', side: 'CSA', start: 1863, end: 9,
+    goal: 'Beat a Union army on Northern soil, or hold Pennsylvania at the end of summer 1863, and keep Richmond.',
+    fail: 'The invasion of the North comes to nothing. (Lee really lost at Gettysburg on July 3, 1863.)',
+    blurb: 'You are Lee. Your army has already slipped into the Shenandoah Valley, heading north. Beat a Union army on Northern soil (a garrison doesn\'t count), or take Pennsylvania and still hold it when summer ends. Two seasons.',
+    setup: s => { const lee = s.armies.find(a => a.gen === 'lee'); if (lee) lee.region = 'SHN'; },
+    check: s => s.owner.RIC === 'CSA' && (s.flags.northWin >= 8 || (s.turn >= 9 && s.owner.PHL === 'CSA')),
+  },
+  atlanta: {
+    title: 'Atlanta, 1864', side: 'USA', start: 1864, end: 14,
+    goal: 'Take Atlanta by the end of fall 1864, before the election.',
+    fail: 'Without Atlanta, Lincoln goes into the election with nothing to show. (Sherman really took it on September 2, 1864.)',
+    blurb: 'You are Sherman at Chattanooga. Atlanta is the South\'s rail hub and workshop, and Lincoln needs a victory before November. Three seasons.',
+    check: s => s.owner.ATL === 'USA',
+  },
+  holdline: {
+    title: 'Hold the line, 1864', side: 'CSA', start: 1864, end: 14,
+    goal: 'Hold both Richmond and Atlanta through fall 1864.',
+    fail: 'A city the South had to keep has fallen. (In history Atlanta fell on September 2, 1864, so this is a chance to beat history.)',
+    blurb: 'You are Davis. Grant comes for Richmond and Sherman for Atlanta. Hold both until the November election. Three seasons.',
+    check: s => s.turn >= 14 && s.owner.RIC === 'CSA' && s.owner.ATL === 'CSA',
+  },
+};
