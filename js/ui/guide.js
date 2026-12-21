@@ -15,6 +15,7 @@ export const GUIDE = [
     I('3. One move per army', 'Each army moves once a season, then shows "done" until next season. You don\'t have to move them all: an army that stays put digs in and rests.'),
     I('4. Use your new troops', `New men join your recruit pool every season (top bar: Recruits). Put them to work on the Armies tab (+${RULES.recruit.men}k to an army) or raise a new army on the Government tab.`),
     I('5. End season', 'Tap End season. The enemy moves, real events happen, and a report shows what changed. Then it\'s your turn again.'),
+    I('Playing the South', `It is the harder side: the North earns more money and gets about twice as many new recruits every season. Don't attack much. Dig in (+${pct(RULES.dugIn)} on defense for an army that stays put), let the North come to you, and attack only when your odds are good. You win by outlasting the North, not by conquering it.`, 'Keeps your armies alive.', 'Too much waiting lets the blockade squeeze you.'),
   ]),
   S('goal', 'The goal', 'You lead the Union or the Confederacy from Fort Sumter (April 1861), or a later start, to spring 1865, one season per turn.', [
     I('Union wins', `Break the Confederacy's will to fight (it reaches 0), or by the end of spring 1865 hold Richmond or at least ${RULES.keysToWin} of the 7 key objectives.`),
@@ -109,6 +110,7 @@ export const FAQ = [
   ['How do I play as the South and win?', 'Defend your key cities, dig in, win big battles in Virginia to raise Europe\'s interest, and wear Northern will down before the November 1864 election.'],
   ['How do I play as the North and win?', 'Build the blockade, use the river gunboats, take the Mississippi (Memphis, Vicksburg, New Orleans), and keep winning so Northern will stays high for the 1864 election.'],
   ['Can I start later in the war?', 'Yes. On the start screen, pick 1862, 1863 or 1864 under "Start in". See "Later starts".'],
+  ['How do I get the newest version?', 'On the start screen, tap Check for updates next to the version number. If a newer version is out, tap Update now. Your saved war is kept.'],
   ['Is my game saved?', 'Yes, after every move, on this phone\'s browser. Continue it from the start screen.'],
 ];
 

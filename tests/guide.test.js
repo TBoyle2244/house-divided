@@ -18,7 +18,7 @@ test('guide numbers match the rules', () => {
 
 test('every policy and feature is in the guide', () => {
   for (const p of Object.values(POLICIES)) assert.ok(text.includes(p.name), p.name);
-  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband', 'Later starts', '1862', '1863', '1864', 'Scorecard', 'Achievements', 'Van Dorn', 'Buford died', 'Pine Mountain', 'Quick start', 'Next ready army', 'Where do new troops come from', 'garrison number', 'attack together']) {
+  for (const w of ['Supply', 'Garrisons', 'Holding ground', 'Kentucky', 'Spirit', 'Digging in', 'Home ground', 'Raiders', 'Blockade', 'Europe', 'The 1864 election', 'fates', 'Winter', 'Difficulty', 'Battle plans', 'Railroads', 'Undo', 'Replay', 'Frontal assault', 'Flank march', 'Siege', 'Fog of war', 'Cavalry', 'Political generals', 'Wounds', 'learn', 'Decisions', 'King Cotton', 'Impressment', 'Frémont', 'contraband', 'Later starts', '1862', '1863', '1864', 'Scorecard', 'Achievements', 'Van Dorn', 'Buford died', 'Pine Mountain', 'Quick start', 'Next ready army', 'Where do new troops come from', 'garrison number', 'attack together', 'Playing the South', 'Check for updates']) {
     assert.ok(text.includes(w) || GUIDE.some(s => s.title.includes(w)), w);
   }
 });
@@ -41,4 +41,8 @@ test('every ? button points at a real guide section', () => {
 test('index.html loads this version', () => {
   const html = fs.readFileSync('index.html', 'utf8');
   for (const m of html.matchAll(/\?v=([\d.]+)/g)) assert.equal(m[1], VERSION);
+});
+
+test('version.json matches the game version (Check for updates reads it)', () => {
+  assert.equal(JSON.parse(fs.readFileSync('version.json', 'utf8')).version, VERSION);
 });

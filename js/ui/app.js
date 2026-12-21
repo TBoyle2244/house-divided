@@ -53,8 +53,28 @@ function showWelcome() {
       <li><b>New troops</b> arrive every season in your recruit pool (top bar, "Recruits"). They aren't on the map until you use them: +${RULES.recruit.men}k to an army on the Armies tab, or a new army on the Government tab.</li>
       <li><b>Tap End season.</b> Then the enemy moves, and the next season starts.</li>
     </ol>
+    ${game && game.side === 'CSA' ? `<div class="warn"><b>Playing the South is harder.</b> You are outnumbered. Dig in (stay put for +${Math.round((RULES.dugIn - 1) * 100)}% defense) and let the North attack you. Attack only when your odds are good, and save your armies for the key cities.</div>` : ''}
     <p class="muted">The ? buttons open How to Play at the right page.</p>
     <div class="actions"><button class="primary" data-act="welcome-done">Got it</button></div>`);
+}
+// Check for updates: compare with the version on the live site, then reload the newest files.
+async function checkUpdate() {
+  const msg = $('#update-msg');
+  if (msg) msg.textContent = 'Checking…';
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const live = (await r.json()).version;
+    if (!msg) return;
+    if (newer(live, VERSION)) msg.innerHTML = `Version ${esc(live)} is out. <button class="small primary" data-act="update-now">Update now</button> Your saved war is kept.`;
+    else msg.textContent = `You have the newest version (${VERSION}).`;
+  } catch (e) {
+    if (msg) msg.textContent = 'Could not check. Are you online?';
+  }
+}
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function updateNow() {
+  try { await fetch('index.html', { cache: 'reload' }); } catch (e) { /* offline: the reload below still tries */ }
+  location.replace(`${location.pathname}?v=${Date.now()}`);
 }
 function toast(text) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = text;
@@ -76,6 +96,7 @@ function startScreen() {
     <p class="muted">${ui.startSide === 'USA'
       ? 'Restore the Union. You have more men, money and factories, but you must invade and conquer, and Northern voters may tire of the war before you win.'
       : 'Win independence. You don\'t have to conquer the North, only outlast it: hold your key cities and make the war cost more than Northern voters will pay. Note: the Confederacy fought to keep slavery. The game shows that history plainly.'}</p>
+    ${ui.startSide === 'CSA' ? `<div class="warn"><b>The harder side.</b> The North earns more money and gets about twice as many new recruits every season. Attacking wears your armies down faster than you can replace them. Dig in instead: an army that doesn't move gets +${Math.round((RULES.dugIn - 1) * 100)}% on defense, and you fight ${Math.round((RULES.homeGround - 1) * 100)}% harder on your own land. Attack only when the odds are good. You win by holding out until Northern will falls below ${RULES.election.need} at the November 1864 election.</div>` : ''}
     <div class="seg">${Object.entries(DIFFICULTY).map(([k, d]) => `<button class="${ui.startDiff === k ? 'on' : ''}" data-act="pick-diff" data-diff="${k}">${d.label}</button>`).join('')}</div>
     <p class="muted">${DIFFICULTY[ui.startDiff].note}</p>
     <div class="seg"><button class="${ui.startFog ? 'on' : ''}" data-act="pick-fog" data-fog="1">Fog of war on</button><button class="${ui.startFog ? '' : 'on'}" data-act="pick-fog" data-fog="0">Off</button></div>
@@ -85,7 +106,8 @@ function startScreen() {
     <p class="muted">${SCENARIOS[ui.startYear].blurb}</p>
     <button class="primary" data-act="new" style="width:100%;padding:14px">Begin: ${SCENARIOS[ui.startYear].title}</button>
     <div class="start-help"><button data-act="guide-open" data-sec="quick">How to play</button><button data-act="guide-open" data-sec="faq">Questions (FAQ)</button><button data-act="achievements">Achievements ${achieved().length} of ${ACHIEVEMENTS.length}</button></div>
-    <p class="muted">Version ${VERSION}</p>
+    <p class="muted">Version ${VERSION} <button class="small" data-act="check-update">Check for updates</button></p>
+    <p class="muted" id="update-msg"></p>
   </div>`;
 }
 
@@ -412,6 +434,8 @@ function onClick(e) {
       <div class="actions"><button class="primary" data-act="close">Back to the game</button></div>`);
     case 'welcome-again': ui.welcomeAgain = true; return showWelcome();
     case 'guide-jump': { const t = document.getElementById(`g-${el.dataset.sec}`); if (t) t.scrollIntoView(); return; }
+    case 'check-update': return checkUpdate();
+    case 'update-now': return updateNow();
     case 'next-army': {
       const ready = readyArmies(); if (!ready.length) return;
       const i = ready.findIndex(a => a.id === ui.armyId);

@@ -12,7 +12,7 @@ A Civil War strategy game (war room style) played in mobile Safari. Static site:
 ## Rules for every change
 1. Run `npm test` before every commit; keep it green.
 2. Keep How to Play current: any gameplay change updates `js/ui/guide.js` in the same change. Numbers in the guide come from `RULES`; add any new one to `tests/guide.test.js`.
-3. Version every release: bump `VERSION` in `js/version.js`, add a `CHANGELOG` line at the top, and update the `?v=` numbers in `index.html` (a test checks they match).
+3. Version every release: bump `VERSION` in `js/version.js` and `version.json` (Check for updates reads it), add a `CHANGELOG` line at the top, and update the `?v=` numbers in `index.html` (a test checks they match).
 4. New state fields go in `newGame()` in `js/engine/state.js`; `save.js` fills them into old saves.
 5. History must be accurate. Anything invented (an outcome that didn't happen) is labeled "What-if". Generals' ratings are the game's judgment.
 6. Balance: after changing rules or the AI, run `node tools/sim.mjs 300`. Target: the Union wins most computer-vs-computer wars (about 75 to 90%) and wars last to about season 13 or later. The system has strong feedback loops: change one number at a time.
