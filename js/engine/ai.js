@@ -3,10 +3,11 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { defendersAt, armiesIn, armiesOf, enemyOf, pool, menOf, genRating } from './state.js';
-import { attackPower, defensePower, odds, bestPlan } from './battle.js';
-import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus } from './actions.js';
+import { attackPower, defensePower, odds, bestPlan, isRouted } from './battle.js';
+import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, raidTargets } from './actions.js';
 import { checkVictory } from './victory.js';
 import { suppliedSet } from './supply.js';
+import { rand } from './rng.js';
 
 const value = id => (REGIONS[id].capital ? 25 : 0) + (REGIONS[id].key ? 10 : 0) + REGIONS[id].income / 2;
 
@@ -51,12 +52,14 @@ function policies(state, side) {
   const S = state.sides[side];
   const want = side === 'USA'
     ? ['emancipation', 'gunboats', state.turn >= 4 && S.money > 120 ? 'landing' : null, S.manpower < 20 ? 'draft' : null, S.money > 90 && state.blockade < 70 ? 'navy' : null]
-    : ['conscription', S.money < 15 && state.sides.CSA.will > 30 ? 'printMoney' : null, S.money > 70 && state.recognition < 90 ? 'envoys' : null];
+    : ['conscription', S.money < 15 && state.sides.CSA.will > 30 ? 'printMoney' : null, state.blockade < 40 && S.money >= 15 && S.money < 80 ? 'runners' : null,
+      S.money > 70 && state.recognition < 90 ? 'envoys' : null, S.money > 50 ? 'raid' : null];
   for (const id of want.filter(Boolean)) {
     if (S.orders < 1) return;
     if (policyStatus(state, side, id)) continue;
     const arg = id === 'landing' ? ['NOL', 'CHS', 'MOB', 'SAV', 'CAR'].find(r => state.owner[r] === 'CSA' && armiesIn(state, r, 'CSA').reduce((t, a) => t + a.men, 0) < 8) : undefined;
     if (id === 'landing' && !arg) continue;
+    if (id === 'raid') { const t = raidTargets(state); enactPolicy(state, side, id, t[Math.floor(rand(state) * t.length)]); continue; }
     enactPolicy(state, side, id, arg);
   }
 }
@@ -104,12 +107,13 @@ function moves(state, side) {
       const stay = need(state, side, a.region) + (a.morale < 45 ? 15 : 0);
       const leaving = need(state, side, a.region, a);
       let best = null, bestScore = stay;
-      const group = armiesIn(state, a.region, side).filter(x => x.moves > 0);
+      const group = armiesIn(state, a.region, side).filter(x => x.moves > 0 && !isRouted(state, x));
       for (const n of neighbors(a.region)) {
         if (n === 'KY' && state.turn < RULES.kentuckyNeutral && state.owner.KY !== side) continue;
         let sc;
         const en = defendersAt(state, n, foe);
         if (en.length) {
+          if (isRouted(state, a) || !group.length) continue;
           const o = odds(state, group, n, bestPlan(state, group, n));
           const want = REGIONS[n].capital || REGIONS[n].key ? bar - 0.1 : bar;
           if (o < want) continue;
@@ -123,7 +127,7 @@ function moves(state, side) {
         if (sc > bestScore) { bestScore = sc; best = n; }
       }
       if (best) {
-        moveArmy(state, a.id, best);
+        if (!moveArmy(state, a.id, best).ok) a.moves = 0;
         acted = true;
         if (checkVictory(state)) return;
       } else a.moves = 0;

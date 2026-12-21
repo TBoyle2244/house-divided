@@ -377,8 +377,9 @@ test('big decisions can pass a law or change a commander', async () => {
   for (const e of EVENTS.filter(e => e.choice)) for (const o of e.options) {
     if (!o.act) continue;
     const [kind, a, b] = o.act.split(':');
-    assert.ok(['enact', 'fire', 'replace'].includes(kind), o.act);
-    if (kind !== 'enact') { assert.ok(s.gens[a], a); if (b) assert.ok(s.gens[b], b); }
+    assert.ok(['enact', 'fire', 'replace', 'march', 'reinforce'].includes(kind), o.act);
+    if (kind !== 'enact') assert.ok(s.gens[a], a);
+    if (kind === 'fire' || kind === 'replace') { if (b) assert.ok(s.gens[b], b); }
   }
   // the real choice is always first; the others are labeled What-if
   for (const e of EVENTS.filter(e => e.choice)) for (const o of e.options.slice(1)) assert.ok(o.text.includes('What-if'), e.title);
@@ -402,4 +403,51 @@ test('decisions have two advisors and can bring consequences later', () => {
   assert.ok(s.news.some(n => n.title === `Consequence: ${trent.options[1].later.title}`));
   assert.ok(!s.later.some(l => l.turn < s.turn));
   assert.ok(before >= 0);
+});
+
+test('a crushing defeat routs the beaten army', async () => {
+  const { isRouted } = await import('../js/engine/battle.js');
+  const s = createGame({ side: 'USA', seed: 21 });
+  s.turn = 4;
+  const a = armiesIn(s, 'WAS', 'USA')[0];
+  a.men = 100; a.morale = 100; a.moves = 1;
+  const d = armiesIn(s, 'NVA', 'CSA')[0];
+  d.men = 5; d.dug = false;
+  const r = fight(s, [a], 'NVA', 'frontal');
+  assert.ok(r.decisive && r.winner === 'USA');
+  const beaten = s.armies.find(x => x.id === d.id);
+  if (beaten) {
+    assert.ok(isRouted(s, beaten));
+    beaten.moves = 1;
+    const t = s.armies.find(x => x.side === 'USA' && x.region === 'NVA');
+    assert.equal(moveArmy(s, beaten.id, 'NVA').ok, false); // can't attack while routed
+    assert.ok(t);
+  }
+});
+
+test('blockade runners pay less as the blockade tightens; raids hit Union will', async () => {
+  const { runnersPay, raidTargets } = await import('../js/engine/actions.js');
+  const s = createGame({ side: 'CSA', seed: 5 });
+  s.blockade = 10; const lo = runnersPay(s); s.blockade = 70; const hi = runnersPay(s);
+  assert.ok(lo > hi);
+  s.sides.CSA.money = 100; s.sides.CSA.orders = 2;
+  const will = s.sides.USA.will, t = raidTargets(s);
+  assert.ok(t.includes('MD'));
+  const r = enactPolicy(s, 'CSA', 'raid', 'MD');
+  assert.ok(r.ok && r.msg);
+  assert.ok(s.sides.USA.will <= will);
+  assert.equal(enactPolicy(s, 'CSA', 'raid', 'OHI').ok, s.sides.CSA.orders > 0 && t.includes('OHI'));
+});
+
+test('Lee\'s invasion decision gives his army an extra move; the What-if sends men west', async () => {
+  const { applyOption } = await import('../js/engine/turn.js');
+  const e = EVENTS.find(x => x.title === 'Invade the North?');
+  const s = createGame({ side: 'CSA', seed: 2, start: 1863 });
+  const lee = s.armies.find(a => a.gen === 'lee'); const m = lee.moves;
+  applyOption(s, e.options[0]);
+  assert.equal(lee.moves, m + 1);
+  const men = lee.men, vic = s.armies.find(a => a.region === 'VIC' && a.side === 'CSA').men;
+  applyOption(s, e.options[1]);
+  assert.equal(lee.men, men - 10);
+  assert.equal(s.armies.find(a => a.region === 'VIC' && a.side === 'CSA').men, vic + 10);
 });

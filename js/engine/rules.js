@@ -28,6 +28,9 @@ export const RULES = {
   draft: { from: 8, men: 30, perSeason: 4, will: 0 }, // the backlash is the Draft Riots event (summer 1863)
   conscription: { from: 4, men: 25, perSeason: 4, will: -2 },
   printMoney: { money: 30, will: -3 },
+  routed: { seasons: 1, power: 0.85 }, // an army crushed in a decisive defeat: can't attack and fights at 85% until the end of next season
+  runners: { cost: 15, base: 25 },   // blockade runners: $ millions back = base x the share of ships that get through
+  raid: { cost: 10, chance: 0.6, will: 0.5, money: 10, garrison: 2, lost: 3 }, // Confederate cavalry raid on a Union region
   recognized: { money: 60, blockade: -30, will: 15, unionWill: -10 },
   garrison: { base: 6, key: 10, capital: 15, regrow: 2 }, // local troops and forts (thousands) in home regions
   occupy: { normal: 5, key: 8 }, // men an army leaves behind to hold each enemy region it takes

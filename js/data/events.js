@@ -133,6 +133,12 @@ export const EVENTS = [
       { label: 'Pass the Enrollment Act', text: 'What really happened. Recruits now and every season, but the $300 rule enrages working men, and riots may follow.', act: 'enact:draft' },
       { label: 'Keep asking for volunteers', text: 'Avoids trouble in the cities, but your recruit pool shrinks. You can still pass it later on the Government tab. (What-if)', effects: { will: { USA: 1 } } },
     ] },
+  { turn: 9, title: 'Invade the North?', date: 'June 1863', choice: 'CSA', when: s => s.gens.lee && s.gens.lee.status === 'army',
+    text: 'After beating Hooker at Chancellorsville, Lee wants to carry the war into Pennsylvania: feed his army on Northern farms, scare Northern voters and maybe win a battle that brings peace. But Grant has Vicksburg under siege, and Secretary of War Seddon wants troops sent west instead.',
+    options: [
+      { label: 'Invade Pennsylvania', text: 'What really happened: the road to Gettysburg. Lee\'s army gets an extra move this season, and his foragers bring back food and horses.', act: 'march:lee', effects: { money: { CSA: 10 }, recognition: 4 } },
+      { label: 'Send troops west to save Vicksburg', text: '10,000 of Lee\'s men go to Vicksburg (or your army there). Lee stays on the defensive in Virginia. (What-if)', act: 'reinforce:lee:VIC:10' },
+    ] },
   { turn: 11, title: 'Lincoln\'s Ten Percent Plan', date: 'December 8, 1863', choice: 'USA',
     text: 'Lincoln offers a way back: pardon for most Confederates who swear loyalty, and a state can rejoin the Union once 10% of its 1860 voters take the oath and accept the end of slavery. Radical Republicans call it far too soft.',
     options: [
@@ -227,6 +233,11 @@ const MORE = {
     advisors: [
       { who: 'Secretary of War Edwin Stanton', backs: 0, says: 'A Black soldier wears the same uniform as a white one. If they won\'t exchange him, they get no one back.' },
       { who: 'Families of Union prisoners', backs: 1, says: 'Our sons are starving in Southern prisons. Bring them home, whatever the terms.' }],
+  },
+  'Invade the North?': {
+    advisors: [
+      { who: 'General Robert E. Lee', backs: 0, says: 'Virginia is stripped bare. In Pennsylvania my army can live off rich farms, and one victory on Northern soil could break the North\'s will.' },
+      { who: 'Secretary of War James Seddon', backs: 1, says: 'Vicksburg is the key to the West. Send a division from Virginia to Mississippi and keep the rest of the army on the defensive.' }],
   },
   'Lincoln\'s Ten Percent Plan': {
     advisors: [
