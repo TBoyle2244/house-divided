@@ -316,8 +316,12 @@ function battleHTML(r) {
 function showEventChoice() {
   const e = pendingEvent(game);
   if (!e) return false;
+  const adv = (e.advisors || []).map(a => `<div class="advisor"><b>${esc(a.who)}</b> <span class="muted">(for "${esc(e.options[a.backs].label)}")</span><div>${esc(a.says)}</div></div>`).join('');
   modal(`<div class="news"><div class="date">${e.date}</div><h2>${e.title}</h2><p>${e.text}</p></div>
-    ${e.options.map((o, i) => `<div class="card"><button class="primary" data-act="choose" data-i="${i}" style="width:100%">${o.label}</button><div class="muted" style="margin-top:4px">${o.text}</div></div>`).join('')}`);
+    ${adv ? `<h3>Your advisors disagree</h3>${adv}` : ''}
+    <h3>Your decision</h3>
+    ${e.options.map((o, i) => `<div class="card"><button class="primary" data-act="choose" data-i="${i}" style="width:100%">${o.label}</button><div class="muted" style="margin-top:4px">${o.text}</div></div>`).join('')}
+    ${e.options.some(o => o.later) ? '<p class="muted">Choices can come back to help or hurt you in a later season.</p>' : ''}`);
   return true;
 }
 function showSeasonReport() {

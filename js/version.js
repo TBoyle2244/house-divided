@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 export const CHANGELOG = [
+  { v: '0.7.0', date: '2026-12-21', text: 'Two advisors argue each side of every decision; many decisions now have consequences seasons later (fire McClellan and he runs against Lincoln).' },
   { v: '0.6.0', date: '2026-12-21', text: '7 new big decisions that pop up: emancipation after Antietam, firing McClellan, the Union and Confederate drafts, the Ten Percent Plan, Cleburne\'s proposal, Johnston or Hood. Some pass a law or change a commander on the spot.' },
   { v: '0.5.0', date: '2026-12-21', text: 'Easier to learn: a strip above the map always says what to do next and why an army can\'t move; Next ready army; welcome tips; recruit buttons on the Armies tab; a Menu with Quick start, FAQ and How to play; a warning that the South is harder and should dig in; Check for updates on the start screen.' },
   { v: '0.4.1', date: '2026-12-21', text: 'New home screen icon: a house split down the middle, Union blue on one side and Confederate gray on the other.' },
