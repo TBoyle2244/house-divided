@@ -2,8 +2,8 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from '../engine/rules.js';
 import { genRating, SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf } from '../engine/state.js';
-import { planChance, PLANS } from '../engine/battle.js';
-import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
+import { planChance, PLANS, isRouted } from '../engine/battle.js';
+import { raidTargets, runnersPay, railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
 import { createGame, endTurn, income, upkeep, recruits, pendingEvent, chooseEvent } from '../engine/turn.js';
 import { checkVictory } from '../engine/victory.js';
 import { isSupplied, suppliedSet } from '../engine/supply.js';
@@ -149,7 +149,8 @@ function orderStrip() {
     const t = targetsFor(army), n = Object.keys(t).length;
     const here = armiesIn(game, army.region, game.side).filter(a => a.moves > 0).length;
     const ky = neighbors(army.region).some(r => kyClosed(r, army.side)) ? ' Kentucky is neutral and closed to Confederate armies until fall 1861, so it has no ring.' : '';
-    text = `<b>${esc(army.name)}</b> (${Math.round(army.men)}k) is picked. ${n ? 'Tap a gold ring to move there, or a ring with a % to attack.' : 'It has nowhere to go from here.'}${ky}${here > 1 ? ` You have ${here} armies here: an attack uses all of them, a move takes only this one.` : ''} Not moving is fine: it digs in.`;
+    const routed = isRouted(game, army) ? ` It is routed after a crushing defeat, so it can't attack until ${seasonName(army.routed + 1)}.` : '';
+    text = `<b>${esc(army.name)}</b> (${Math.round(army.men)}k) is picked.${routed} ${n ? 'Tap a gold ring to move there, or a ring with a % to attack.' : 'It has nowhere to go from here.'}${ky}${here > 1 ? ` You have ${here} armies here: an attack uses all of them, a move takes only this one.` : ''} Not moving is fine: it digs in.`;
   } else {
     text = `<b>${esc(army.name)}</b> has already moved this season. Every army moves once a season${GENERALS[army.gen] && GENERALS[army.gen].trait === 'fast' ? ' (this one twice)' : ''}; it can move again next season. ${ready.length ? 'Pick another army.' : 'All your armies are done: tap End season.'}`;
   }
@@ -162,6 +163,7 @@ function targetsFor(army) {
   const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
   for (const n of neighbors(army.region)) {
     if (kyClosed(n, army.side)) continue;
+    if (defendersAt(game, n, foe).length && isRouted(game, army)) continue;
     if (defendersAt(game, n, foe).length) t[n] = { kind: 'attack', chance: Math.max(...Object.keys(PLANS).map(p => planChance(game, group, n, p) ?? 0)) };
     else if (game.owner[n] !== army.side) t[n] = { kind: 'take' };
     else t[n] = { kind: 'move' };
@@ -178,7 +180,7 @@ function armyCard(a, picked) {
     <div class="muted">${esc(genName(a.gen))}${g ? ` · attack ${genRating(a.gen, 'atk', game)} · defense ${genRating(a.gen, 'def', game)}` : ' · attack 1 · defense 1'} ${trait}${g && game.gens[a.gen].wins ? `<span class="tag">${game.gens[a.gen].wins} wins</span>` : ''}</div>
     <div class="muted">Spirit <span class="spirit"><i style="width:${a.morale}%"></i></span> ${Math.round(a.morale)}
       ${a.side === game.side ? (a.moves > 0 ? `<span class="tag">${a.moves} move${a.moves > 1 ? 's' : ''} left</span>` : '<span class="tag">done</span>') : ''}
-      ${a.dug ? '<span class="tag">dug in</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
+      ${a.dug ? '<span class="tag">dug in</span>' : ''}${isRouted(game, a) ? '<span class="tag bad">routed</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
   </div>`;
 }
 function regionPanel() {
@@ -254,11 +256,12 @@ function govTab() {
   const pol = Object.entries(POLICIES).filter(([, p]) => p.side === me).map(([id, p]) => {
     const why = policyStatus(game, me, id);
     const done = !p.repeat && game.flags[id];
-    const ports = id === 'landing' ? Object.keys(REGIONS).filter(r => REGIONS[r].port && game.owner[r] === 'CSA') : [];
+    const ports = id === 'landing' ? Object.keys(REGIONS).filter(r => REGIONS[r].port && game.owner[r] === 'CSA') : id === 'raid' ? raidTargets(game) : [];
     return `<div class="card"><div class="row"><b class="grow">${p.name}</b>${p.cost ? `<span>${money(p.cost)}</span>` : ''}</div>
       <div class="muted">${p.what}</div>
       ${done ? '<div class="muted"><b>Done.</b></div>' : `<div class="row" style="margin-top:6px">
-        ${ports.length ? `<select id="landing-port">${ports.map(r => `<option value="${r}">${REGIONS[r].name}</option>`).join('')}</select>` : ''}
+        ${id === 'runners' ? `<span class="muted">Now: about $${runnersPay(game)}M back.</span>` : ''}
+        ${ports.length ? `<select id="target-${id}">${ports.map(r => `<option value="${r}">${REGIONS[r].name}</option>`).join('')}</select>` : ''}
         <button class="small" data-act="policy" data-id="${id}" ${why ? 'disabled' : ''}>Enact</button><span class="muted">${why || ''}</span></div>`}</div>`;
   }).join('');
   return `<div class="pad">
@@ -385,6 +388,7 @@ function doAct(fn) {
 }
 function afterAction(res) {
   if (!res.ok) { toast(res.error); return; }
+  if (res.msg) toast(res.msg);
   checkVictory(game);
   save();
   render();
@@ -464,7 +468,7 @@ function onClick(e) {
     case 'recruit': return doAct(() => recruit(game, game.side, +el.dataset.id));
     case 'raise': return doAct(() => raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value));
     case 'assign': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return doAct(() => changeGeneral(game, game.side, +sel.value, el.dataset.gen)); }
-    case 'policy': { const id = el.dataset.id; const port = $('#landing-port'); return doAct(() => enactPolicy(game, game.side, id, id === 'landing' && port ? port.value : undefined)); }
+    case 'policy': { const id = el.dataset.id; const t = $(`#target-${id}`); return doAct(() => enactPolicy(game, game.side, id, t ? t.value : undefined)); }
     case 'undo': { const prev = ui.undo.pop(); if (prev) { game = deserialize(prev); ui.armyId = null; ui.region = null; save(); render(); toast('Undone.'); } return; }
     case 'show-enemy': ui.showEnemy = true; ui.replay = true; return render();
     case 'replay': ui.replay = false; render(); ui.replay = true; return setTimeout(render, 30);

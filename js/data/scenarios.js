@@ -40,7 +40,7 @@ export const SCENARIOS = {
     blurb: 'New Orleans, Memphis and Corinth are in Union hands. Grant is closing on Vicksburg. Lee has just beaten the Union at Fredericksburg, and emancipation is now Union policy.',
     union: ['MO', 'KY', 'NSH', 'MEM', 'COR', 'NOL', 'NVA'],
     flags: { gunboats: true, conscription: true, emancipation: 7 },
-    sides: { USA: { money: 40, manpower: 90, will: 52 }, CSA: { money: 35, manpower: 60, will: 63 } },
+    sides: { USA: { money: 40, manpower: 90, will: 52 }, CSA: { money: 35, manpower: 60, will: 66 } },
     blockade: 50, recognition: 25,
     retired: ['mcclellan', 'mcdowell', 'pope', 'buell', 'halleck', 'fremont', 'magruder'],
     armies: [

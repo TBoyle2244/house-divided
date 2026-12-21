@@ -27,12 +27,14 @@ function flankBonus(state, attackers, defenders) {
   return 1.05 + 0.05 * (a - d);
 }
 
+export const isRouted = (state, a) => (a.routed || -1) >= state.turn;
+const routedF = (state, a) => (isRouted(state, a) ? RULES.routed.power : 1);
 // Strength before luck, so the game (and the computer) can show odds.
 export function attackPower(state, attackers, region, plan = 'frontal', defenders = null) {
   if (!attackers.length) return 0;
   const gen = bestOf(state, attackers, 'atk');
   let p = 0;
-  for (const a of attackers) p += a.men * moraleF(a.morale);
+  for (const a of attackers) p += a.men * moraleF(a.morale) * routedF(state, a);
   p *= star(genRating(gen, 'atk', state)) * gunboat(state, attackers[0].side, region);
   if (isWinter(state.turn)) p *= RULES.winterAttack;
   if (plan === 'flank') p *= flankBonus(state, attackers, defenders || defendersAt(state, region, enemyOf(attackers[0].side)));
@@ -43,7 +45,7 @@ export function defensePower(state, defenders, region, plan = 'frontal') {
   const gen = bestOf(state, defenders, 'def');
   const siege = plan === 'siege';
   let p = 0;
-  for (const a of defenders) p += a.men * moraleF(a.morale) * (a.dug && !siege ? RULES.dugIn : 1);
+  for (const a of defenders) p += a.men * moraleF(a.morale) * routedF(state, a) * (a.dug && !siege ? RULES.dugIn : 1);
   const home = defenders[0].side === 'CSA' && REGIONS[region].owner === 'CSA' ? RULES.homeGround : 1;
   const fort = REGIONS[region].fort || 1;
   return p * RULES.defenseEdge * star(genRating(gen, 'def', state)) * (siege ? 1 + (fort - 1) * RULES.siegeFort : fort) * home * gunboat(state, defenders[0].side, region);
@@ -90,6 +92,9 @@ export function fight(state, attackers, region, plan = 'frontal') {
   const winSide = won ? side : foe, loseSide = won ? foe : side;
   for (const a of winners) a.morale = clamp(a.morale + 5, 0, 100);
   for (const a of losers) a.morale = clamp(a.morale - (decisive ? 25 : 15), 10, 100);
+  // A crushing defeat leaves the beaten army routed for a while (see RULES.routed).
+  const routed = decisive && !(defenders[0] && defenders[0].garrison) ? losers.filter(a => !a.garrison) : [];
+  for (const a of routed) a.routed = state.turn + RULES.routed.seasons;
   if (P.spirit) for (const a of attackers) a.morale = clamp(a.morale - P.spirit, 10, 100);
 
   const skirmish = !!(defenders[0] && defenders[0].garrison);
@@ -117,6 +122,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
     aLoss, dLoss, notes: [],
   };
 
+  for (const a of routed) report.notes.push(`${a.name} is routed: it can't attack and fights at ${Math.round(RULES.routed.power * 100)}% until the end of ${seasonName(a.routed)}.`);
   // Real deaths: a general fighting in the season he really died meets the same fate.
   // Otherwise, in a real battle, any general can be wounded or killed.
   const G = RULES.generals;

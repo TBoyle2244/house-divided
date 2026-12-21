@@ -92,7 +92,17 @@ export function applyOption(state, o) {
   applyEffects(state, o.effects);
   if (o.later && o.later.turn > state.turn) (state.later = state.later || []).push(o.later);
   if (!o.act) return;
-  const [kind, a, b] = o.act.split(':');
+  const [kind, a, b, c] = o.act.split(':');
+  const led = state.armies.find(x => x.gen === a);
+  // march:<general>: his army gets an extra move this season.
+  if (kind === 'march' && led) led.moves += 1;
+  // reinforce:<general>:<region>:<men>: men leave his army for your army nearest that region (or its garrison).
+  if (kind === 'reinforce' && led) {
+    const n = Math.min(+c, Math.max(0, led.men - 5));
+    led.men = Math.round((led.men - n) * 10) / 10;
+    const there = state.armies.find(x => x.side === led.side && x.region === b && x !== led);
+    if (there) there.men += n; else if (state.owner[b] === led.side) state.garrison[b] = (state.garrison[b] || 0) + n;
+  }
   if (kind === 'enact' && POLICIES[a] && !state.flags[a]) POLICIES[a].run(state);
   if (kind === 'fire' || kind === 'replace') {
     const army = state.armies.find(x => x.gen === a);

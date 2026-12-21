@@ -1,8 +1,9 @@
-import { REGIONS, adjacent, railNeighbors } from '../data/regions.js';
+import { REGIONS, adjacent, railNeighbors, neighbors } from '../data/regions.js';
 import { GENERALS, NEW_ARMY_NAMES } from '../data/generals.js';
 import { RULES } from './rules.js';
-import { defendersAt, movesFor, armyById, armiesIn, armiesOf, addArmy, addWill, enemyOf, pool, log, clamp, SIDE_NAME, genName } from './state.js';
-import { fight, bestPlan } from './battle.js';
+import { defendersAt, movesFor, armyById, armiesIn, armiesOf, addArmy, addWill, enemyOf, pool, log, clamp, SIDE_NAME, genName, seasonName } from './state.js';
+import { fight, bestPlan, isRouted } from './battle.js';
+import { rand } from './rng.js';
 import { capture } from './capture.js';
 import { isSupplied } from './supply.js';
 
@@ -20,7 +21,8 @@ export function moveArmy(state, armyId, to, { together = true, plan = null } = {
   const side = army.side, foe = enemyOf(side);
   const enemies = defendersAt(state, to, foe);
   if (enemies.length) {
-    const group = together ? armiesIn(state, army.region, side).filter(a => a.moves > 0) : [army];
+    if (isRouted(state, army)) return fail(`${army.name} is routed after a crushing defeat and can't attack until ${seasonName(army.routed + 1)}.`);
+    const group = together ? armiesIn(state, army.region, side).filter(a => a.moves > 0 && !isRouted(state, a)) : [army];
     for (const a of group) a.moves--;
     (state.moves = state.moves || []).push({ side, from: army.region, to, kind: 'attack', men: Math.round(group.reduce((t, a) => t + a.men, 0)) });
     const report = fight(state, group, to, plan || bestPlan(state, group, to));
@@ -141,6 +143,12 @@ export const POLICIES = {
   conscription: { side: 'CSA', name: 'Conscription Act', cost: 0, from: RULES.conscription.from,
     what: `America's first draft (April 1862). ${RULES.conscription.men}k recruits now and ${RULES.conscription.perSeason}k more each season. Will ${RULES.conscription.will}: "a rich man's war and a poor man's fight."`,
     run: s => { s.flags.conscription = true; s.sides.CSA.manpower += RULES.conscription.men; addWill(s, 'CSA', RULES.conscription.will); } },
+  runners: { side: 'CSA', name: 'Blockade runners', cost: RULES.runners.cost, repeat: true,
+    what: `Fast steamers slip past Union warships to Bermuda and Nassau with cotton and come back with rifles. Pays back $${RULES.runners.base} million times the share of ships that get through: the tighter the blockade, the less you get.`,
+    run: s => { const n = runnersPay(s); s.sides.CSA.money += n; return `Blockade runners bring back $${n} million.`; } },
+  raid: { side: 'CSA', name: 'Cavalry raid', cost: RULES.raid.cost, repeat: true, target: 'raid',
+    what: `Send horsemen into a Union region next to your land, like Morgan\'s and Stuart\'s raids. ${Math.round(RULES.raid.chance * 100)}% chance: Union will -${RULES.raid.will}, Union treasury -$${RULES.raid.money} million and its garrison there -${RULES.raid.garrison}k. If it fails you lose ${RULES.raid.lost}k recruits.`,
+    avail: s => raidTargets(s).length > 0 },
   printMoney: { side: 'CSA', name: 'Print money', cost: 0, repeat: true,
     what: `+$${RULES.printMoney.money} million now, but prices soar: will ${RULES.printMoney.will}.`,
     run: s => { s.sides.CSA.money += RULES.printMoney.money; addWill(s, 'CSA', RULES.printMoney.will); } },
@@ -157,17 +165,39 @@ export function policyStatus(state, side, id) {
   return null;
 }
 
+export const runnersPay = s => Math.round(RULES.runners.base * (1 - s.blockade / 100));
+// Union regions a Confederate raid can reach: next to land the Confederacy holds.
+export const raidTargets = s => Object.keys(REGIONS).filter(r => s.owner[r] === 'USA' && neighbors(r).some(n => s.owner[n] === 'CSA'));
+function raid(state, region) {
+  if (!raidTargets(state).includes(region)) return fail('Pick a Union region next to your land.');
+  const S = state.sides.CSA, R = RULES.raid;
+  S.orders--; S.money -= R.cost;
+  let msg;
+  if (rand(state) < R.chance) {
+    addWill(state, 'USA', -R.will);
+    state.sides.USA.money = Math.max(0, state.sides.USA.money - R.money);
+    state.garrison[region] = Math.max(0, (state.garrison[region] || 0) - R.garrison);
+    msg = `Raid on ${REGIONS[region].name}: bridges burned and supplies taken. Union will -${R.will}, Union treasury -$${R.money} million.`;
+  } else {
+    S.manpower = Math.max(0, S.manpower - R.lost);
+    msg = `Raid on ${REGIONS[region].name} fails: Union cavalry catches the raiders. You lose ${R.lost}k men.`;
+  }
+  log(state, msg, 'policy');
+  return { ok: true, msg };
+}
+
 export function enactPolicy(state, side, id, arg) {
   const why = policyStatus(state, side, id);
   if (why) return fail(why);
   const p = POLICIES[id];
   if (id === 'landing') return landing(state, arg);
+  if (id === 'raid') return raid(state, arg);
   state.sides[side].orders--;
   state.sides[side].money -= p.cost;
-  p.run(state);
+  const msg = p.run(state);
   if (!p.repeat) state.flags[id] = state.flags[id] || true;
-  log(state, `${SIDE_NAME[side]}: ${p.name}.`, 'policy');
-  return { ok: true };
+  log(state, `${SIDE_NAME[side]}: ${p.name}.${typeof msg === 'string' ? ' ' + msg : ''}`, 'policy');
+  return { ok: true, msg: typeof msg === 'string' ? msg : undefined };
 }
 
 function landing(state, region) {
