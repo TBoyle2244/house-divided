@@ -37,7 +37,7 @@ export function recruits(state, side) {
 export function applyEffects(state, fx = {}) {
   for (const [side, n] of Object.entries(fx.will || {})) addWill(state, side, n);
   for (const [side, n] of Object.entries(fx.money || {})) state.sides[side].money = Math.max(0, state.sides[side].money + n);
-  for (const [side, n] of Object.entries(fx.men || {})) state.sides[side].manpower += n;
+  for (const [side, n] of Object.entries(fx.men || {})) state.sides[side].manpower = Math.max(0, state.sides[side].manpower + n);
   if (fx.blockade) state.blockade = clamp(state.blockade + fx.blockade, 0, 95);
   if (fx.recognition && !state.recognized) state.recognition = clamp(state.recognition + fx.recognition, 0, state.flags.emancipation ? RULES.emancipation.cap : 100);
 }
@@ -78,12 +78,19 @@ export function beginTurn(state) {
       state.news.push({ title: e.title, date: e.date, text: e.text });
     }
   }
+  // Consequences of earlier decisions come due.
+  for (const l of (state.later || []).filter(l => l.turn === state.turn)) {
+    applyEffects(state, l.effects);
+    state.news.push({ title: `Consequence: ${l.title}`, text: l.text });
+  }
+  state.later = (state.later || []).filter(l => l.turn > state.turn);
   checkRecognition(state);
 }
 
 // An option's effects, plus its real action if it has one (see act in data/events.js).
 export function applyOption(state, o) {
   applyEffects(state, o.effects);
+  if (o.later && o.later.turn > state.turn) (state.later = state.later || []).push(o.later);
   if (!o.act) return;
   const [kind, a, b] = o.act.split(':');
   if (kind === 'enact' && POLICIES[a] && !state.flags[a]) POLICIES[a].run(state);

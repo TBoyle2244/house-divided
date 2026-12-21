@@ -153,3 +153,121 @@ export const EVENTS = [
       { label: 'Keep Johnston', text: 'Johnston keeps digging in, but people wonder whether he will ever fight. (What-if)', effects: { will: { CSA: -1 } } },
     ] },
 ];
+
+// ---------- Advisors and later consequences (added in 0.7.0) ----------
+// advisors: two voices from the real debate, each arguing for one option (backs: the option's index).
+// Their words are the game's summary of each side of the argument, not quotations.
+// later[i]: what option i causes in a later season (turn: 0 = spring 1861). It shows in that season's report.
+const MORE = {
+  '"Contraband of war"': {
+    advisors: [
+      { who: 'General Benjamin Butler', backs: 0, says: 'Virginia says it has left the Union, so its laws don\'t bind me. Slaves who dig rebel forts are enemy property, and I may keep what helps the enemy.' },
+      { who: 'A Kentucky congressman', backs: 1, says: 'Kentucky and Maryland are holding on by a thread. Start freeing slaves and our slaveholders will go south with their sons.' }],
+    later: [
+      { turn: 4, title: 'Contrabands at work', text: 'Thousands of people who escaped slavery now work for Union armies as teamsters, cooks and builders, freeing soldiers to fight.', effects: { men: { USA: 3 } } },
+      { turn: 6, title: 'No one comes to the Union lines', text: 'Word has spread that the Union army sends escaped slaves back. Enslaved people keep working Confederate farms and forts.', effects: { men: { CSA: 4 } } }],
+  },
+  'King Cotton': {
+    advisors: [
+      { who: 'A cotton planter in the Confederate Congress', backs: 0, says: 'Cotton is king. Without it, British mills stop and their workers starve. Britain will have to break the blockade for us.' },
+      { who: 'A Richmond banker', backs: 1, says: 'Ship every bale while the ports are still open. Cotton sold in Liverpool buys rifles and builds our credit in Europe.' }],
+    later: [
+      { turn: 5, title: 'The cotton famine', text: 'British mills run short and workers in Lancashire lose their jobs, but Britain buys cotton from India and Egypt instead of going to war.', effects: { recognition: -4 } },
+      null],
+  },
+  'Frémont frees Missouri\'s slaves': {
+    advisors: [
+      { who: 'Joshua Speed, Lincoln\'s old friend from Kentucky', backs: 0, says: 'Kentucky\'s Unionists are furious. Let this order stand and a whole company of volunteers will throw down their arms.' },
+      { who: 'Jessie Benton Frémont, the general\'s wife', backs: 1, says: 'My husband struck at the root of the rebellion. The country is ready for it, and Europe will cheer.' }],
+    later: [null,
+      { turn: 4, title: 'Kentucky turns cold', text: 'Kentucky\'s legislature refuses to raise more regiments for a war against slavery.', effects: { will: { USA: -3 } } }],
+  },
+  'The Trent Affair': {
+    advisors: [
+      { who: 'Secretary of State William Seward', backs: 0, says: 'Captain Wilkes broke the very rule we fought Britain over in 1812. Give the envoys back and call it a victory for our principles.' },
+      { who: 'Navy Secretary Gideon Welles', backs: 1, says: 'Captain Wilkes did a brave thing and the whole North is cheering. Giving in to Britain now would look weak.' }],
+    later: [null,
+      { turn: 4, title: 'The Royal Navy sails', text: 'British warships gather off the American coast. The Union navy pulls ships off the blockade to watch them. (What-if)', effects: { blockade: -10, recognition: 10 } }],
+  },
+  'A Confederate draft?': {
+    advisors: [
+      { who: 'General Robert E. Lee', backs: 0, says: 'Our one-year men are going home just as the enemy comes on. Only a law that keeps every man in the ranks will save Richmond.' },
+      { who: 'Georgia Governor Joseph Brown', backs: 1, says: 'We left the Union to escape a government that tells free men what to do. A Richmond draft is that same tyranny.' }],
+    later: [null,
+      { turn: 5, title: 'The ranks melt away', text: 'Thousands of one-year volunteers go home when their time is up. Few new men take their place.', effects: { men: { CSA: -12 } } }],
+  },
+  'After Antietam: free the slaves?': {
+    advisors: [
+      { who: 'Treasury Secretary Salmon Chase', backs: 0, says: 'Slavery feeds and supplies the rebel armies. Strike it now and you strike the rebellion itself.' },
+      { who: 'Postmaster General Montgomery Blair', backs: 1, says: 'The elections are weeks away. This will hand the House to the Democrats and frighten the border states.' }],
+    later: [null,
+      { turn: 7, title: 'Abolitionists lose patience', text: 'Antislavery Republicans and newspapers attack Lincoln for doing nothing about slavery.', effects: { will: { USA: -2 } } }],
+  },
+  'Fire McClellan?': {
+    advisors: [
+      { who: 'Secretary of War Edwin Stanton', backs: 0, says: 'He has the finest army on earth and will not use it. Every week he waits, Lee grows stronger.' },
+      { who: 'A colonel in the Army of the Potomac', backs: 1, says: 'The men love Little Mac. He built this army and he cares for it. Take him away and their spirit goes with him.' }],
+    later: [
+      { turn: 14, title: 'McClellan runs for president', text: 'The general you fired is the Democratic candidate against Lincoln, and war-weary Democrats rally around him.', effects: { will: { USA: -1 } } },
+      { turn: 8, title: 'Still waiting on McClellan', text: 'Months go by with the Army of the Potomac in camp. Congress and the newspapers lose patience with the war.', effects: { will: { USA: -3 } } }],
+  },
+  'The Impressment Act': {
+    advisors: [
+      { who: 'Secretary of War James Seddon', backs: 0, says: 'The army cannot fight on empty stomachs. If farmers won\'t sell at fair prices, we must take what we need.' },
+      { who: 'Vice President Alexander Stephens', backs: 1, says: 'Government agents seizing a man\'s crops is exactly the despotism we seceded to escape.' }],
+  },
+  'A Union draft?': {
+    advisors: [
+      { who: 'Secretary of War Edwin Stanton', backs: 0, says: 'Volunteering has stopped. Without a draft our armies will shrink just as the decisive battles come.' },
+      { who: 'New York Governor Horatio Seymour', backs: 1, says: 'Working men will not be forced to die while rich men buy their way out for $300. The cities will explode.' }],
+    later: [null,
+      { turn: 11, title: 'Thin ranks', text: 'Too few volunteers come forward to replace the losses of 1863.', effects: { men: { USA: -15 } } }],
+  },
+  'Prisoner exchanges break down': {
+    advisors: [
+      { who: 'Secretary of War Edwin Stanton', backs: 0, says: 'A Black soldier wears the same uniform as a white one. If they won\'t exchange him, they get no one back.' },
+      { who: 'Families of Union prisoners', backs: 1, says: 'Our sons are starving in Southern prisons. Bring them home, whatever the terms.' }],
+  },
+  'Lincoln\'s Ten Percent Plan': {
+    advisors: [
+      { who: 'Secretary of State William Seward', backs: 0, says: 'Make it easy to come back. Every Southerner who swears loyalty is one less rifle aimed at us.' },
+      { who: 'Senator Benjamin Wade, a Radical Republican', backs: 1, says: 'Ten percent is far too few. The rebels must not walk back into power as if nothing happened.' }],
+    later: [null,
+      { turn: 15, title: 'Fight to the bitter end', text: 'Southerners believe defeat means losing everything, so they keep fighting longer than they otherwise would. (What-if)', effects: { will: { CSA: 3 } } }],
+  },
+  'Cleburne\'s proposal': {
+    advisors: [
+      { who: 'General W. H. T. Walker', backs: 0, says: 'This is treason to everything we fight for. I will send it straight to the President.' },
+      { who: 'General Patrick Cleburne', backs: 1, says: 'We are losing for lack of men. Better to give up slavery ourselves than to have it taken from us along with our independence.' }],
+    later: [null,
+      { turn: 13, title: 'Slaveholders resist', text: 'Planters refuse to give up their slaves to the army, and the new regiments are slow to form. (What-if)', effects: { will: { CSA: -2 } } }],
+  },
+  'Peace talks at Niagara Falls': {
+    advisors: [
+      { who: 'Frederick Douglass', backs: 0, says: 'Black soldiers are fighting for freedom. To make peace and leave slavery standing would be a betrayal of them.' },
+      { who: 'Henry Raymond, chairman of the Republican Party', backs: 1, says: 'The tide is running against us. Offer peace on reunion alone, or the voters will throw us out in November.' }],
+  },
+  'Replace Johnston with Hood?': {
+    advisors: [
+      { who: 'General Braxton Bragg, the President\'s military adviser', backs: 0, says: 'Johnston has no plan but to retreat. He will give up Atlanta without a fight.' },
+      { who: 'A soldier in the Army of Tennessee', backs: 1, says: 'Old Joe keeps us alive and fed. We trust him, and we have never been beaten badly under him.' }],
+    later: [
+      { turn: 14, title: 'Hood\'s attacks bleed the army', text: 'Hood attacks Sherman again and again around Atlanta and loses thousands of men he cannot replace.', effects: { will: { CSA: -2 }, men: { CSA: -8 } } },
+      { turn: 14, title: 'Davis and Johnston feud', text: 'The President and his general blame each other, and Southerners lose faith in both.', effects: { will: { CSA: -1 } } }],
+  },
+  'Hampton Roads Peace Conference': {
+    advisors: [
+      { who: 'Secretary of State Judah Benjamin', backs: 0, says: 'Lincoln offers us nothing but surrender. Let us rouse the people to fight on.' },
+      { who: 'Vice President Alexander Stephens', backs: 1, says: 'Our armies are melting away. Better terms now than none at all later.' }],
+  },
+};
+for (const e of EVENTS) {
+  const m = MORE[e.title];
+  if (!m) continue;
+  e.advisors = m.advisors;
+  (m.later || []).forEach((l, i) => {
+    if (!l || !e.options[i]) return;
+    // A consequence of a choice that didn't happen is invented too.
+    e.options[i].later = i > 0 && !l.text.includes('What-if') ? { ...l, text: `${l.text} (What-if)` } : l;
+  });
+}

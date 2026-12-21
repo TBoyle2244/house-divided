@@ -163,3 +163,4 @@ ol.steps { padding-left: 20px; margin: 8px 0; } ol.steps li { margin: 6px 0; lin
 .toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 details.faq { border-bottom: 1px solid var(--line); padding: 8px 0; } details.faq summary { font-weight: 600; cursor: pointer; } details.faq div { margin-top: 6px; }
 .warn { background: #f1d2c9; border: 1px solid var(--red); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 14px; line-height: 1.4; text-align: left; }
+.advisor { border-left: 3px solid var(--gold); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 14px; line-height: 1.4; }

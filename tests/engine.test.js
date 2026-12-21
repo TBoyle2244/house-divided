@@ -383,3 +383,23 @@ test('big decisions can pass a law or change a commander', async () => {
   // the real choice is always first; the others are labeled What-if
   for (const e of EVENTS.filter(e => e.choice)) for (const o of e.options.slice(1)) assert.ok(o.text.includes('What-if'), e.title);
 });
+
+test('decisions have two advisors and can bring consequences later', () => {
+  for (const e of EVENTS.filter(e => e.choice)) {
+    assert.equal((e.advisors || []).length, 2, e.title);
+    assert.deepEqual(e.advisors.map(a => a.backs).sort(), [0, 1], e.title);
+  }
+  const s = createGame({ side: 'USA', seed: 11 });
+  const trent = EVENTS.find(e => e.title === 'The Trent Affair');
+  while (s.turn < 2) { while (s.pending.length) chooseEvent(s, 0); endTurn(s); }
+  const i = s.pending.indexOf('The Trent Affair');
+  assert.ok(i >= 0);
+  while (s.pending[0] !== 'The Trent Affair') chooseEvent(s, 0);
+  const before = s.blockade;
+  chooseEvent(s, 1);
+  assert.ok(s.later.some(l => l.title === trent.options[1].later.title));
+  while (s.turn < 4) { while (s.pending.length) chooseEvent(s, 0); endTurn(s); }
+  assert.ok(s.news.some(n => n.title === `Consequence: ${trent.options[1].later.title}`));
+  assert.ok(!s.later.some(l => l.turn < s.turn));
+  assert.ok(before >= 0);
+});
