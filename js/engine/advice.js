@@ -1,0 +1,187 @@
+// Plain-language help for the player: how the war is won or lost, money, what to do this season,
+// and why a war ended the way it did. No DOM, so it can be tested in Node.
+import { RULES } from './rules.js';
+import { REGIONS, KEYS, neighbors } from '../data/regions.js';
+import { GENERALS } from '../data/generals.js';
+import { SIDE_NAME, enemyOf, seasonName, armiesOf, armiesIn, defendersAt, keysHeld, regionsOf, pool, isAI } from './state.js';
+import { income, upkeep } from './turn.js';
+import { planChance, PLANS, isRouted } from './battle.js';
+import { POLICIES, policyStatus, runnersPay } from './actions.js';
+import { isSupplied } from './supply.js';
+import { visibleSet } from './vision.js';
+
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const left = (state, turn) => Math.max(0, turn - state.turn);
+
+// Every way the war can end, from `side`'s point of view, with where things stand now.
+// Each goal: { win: true/false, title, now, pct (0-100, how close that ending is) }.
+export function goals(state, side) {
+  const U = state.sides.USA.will, C = state.sides.CSA.will;
+  const keys = keysHeld(state, 'USA').length, ric = state.owner.RIC === 'USA';
+  const toEnd = left(state, RULES.lastTurn), toVote = left(state, RULES.election.turn);
+  const end = seasonName(RULES.lastTurn), vote = seasonName(RULES.election.turn);
+  const unionGoals = [
+    { who: 'USA', title: 'Break the South\'s will to 0', now: `Rebel will is ${Math.round(C)}. Every Union win and every Southern city taken lowers it.`, pct: 100 - C },
+    { who: 'USA', title: `Hold Richmond, or ${RULES.keysToWin} of the 7 key cities, in ${end}`,
+      now: `The Union holds ${keys} of 7${ric ? ', Richmond included' : ''}. ${toEnd ? `${plural(toEnd, 'season')} to go.` : 'This is the last season.'}`,
+      pct: ric ? 100 : Math.round(keys / RULES.keysToWin * 100) },
+  ];
+  const southGoals = [
+    { who: 'CSA', title: 'Break the North\'s will to 0', now: `Union will is ${Math.round(U)}. Every Southern win and every raid lowers it.`, pct: 100 - U },
+    { who: 'CSA', title: `Union will under ${RULES.election.need} at the ${vote} election`,
+      now: state.turn > RULES.election.turn ? (state.flags.reelected ? 'Too late: Lincoln was re-elected.' : 'The election is over.')
+        : `Union will is ${Math.round(U)}. ${toVote ? `${plural(toVote, 'season')} until the vote.` : 'The vote is this season.'} Under ${RULES.election.need}, Lincoln loses and the North makes peace.`,
+      pct: state.turn > RULES.election.turn ? 0 : U < RULES.election.need ? 100 : Math.max(0, Math.round(100 - (U - RULES.election.need) * 2)) },
+    { who: 'CSA', title: `Still stand in ${end}`, now: `If the Union doesn't hold Richmond or ${RULES.keysToWin} key cities then, the South wins. It holds ${keys} now${ric ? ', Richmond included' : ''}.`,
+      pct: ric || keys >= RULES.keysToWin ? 0 : Math.round(Math.min(100, state.turn / RULES.lastTurn * 100)) },
+  ];
+  const mine = side === 'USA' ? unionGoals : southGoals, theirs = side === 'USA' ? southGoals : unionGoals;
+  return [...mine.map(g => ({ ...g, win: true })), ...theirs.map(g => ({ ...g, win: false }))]
+    .map(g => ({ ...g, pct: Math.max(0, Math.min(100, Math.round(g.pct))) }));
+}
+
+// Money: what you have, what comes in, what the armies cost, and what is left next season.
+export function budget(state, side) {
+  const S = state.sides[side];
+  const inc = income(state, side), pay = upkeep(state, side), net = inc - pay;
+  const next = S.money + net;
+  let warn = null;
+  if (next < 0) warn = `Next season you can't pay your soldiers: ${SIDE_NAME[side]} will -${RULES.unpaid.will} and every army's spirit -${RULES.unpaid.morale}. Don't recruit now${side === 'CSA' ? ', and think about blockade runners or printing money' : ''}.`;
+  else if (net < 0) warn = `Army pay is more than your income, so the treasury shrinks by ${money(-net)} a season. At this rate it runs out in ${plural(Math.max(1, Math.floor(next / -net) + 1), 'season')}.`;
+  return { money: S.money, income: inc, pay, net, next, warn, perRecruit: Math.round(RULES.recruit.men * RULES.upkeep) };
+}
+const money = n => `$${Math.round(n)}M`;
+
+// How much will drifts down each season with no battles at all.
+export function willDrift(state, side) {
+  const parts = [];
+  if (state.turn >= RULES.weariness.from) parts.push([RULES.weariness[side], 'war weariness']);
+  const lost = regionsOf(state, enemyOf(side)).filter(id => REGIONS[id].owner === side).length;
+  if (lost) parts.push([lost * RULES.occupied, `${plural(lost, 'home region')} held by the enemy`]);
+  const idle = pool(state, side).filter(g => GENERALS[g].trait === 'political').length;
+  if (idle) parts.push([idle * RULES.generals.politicalIdle, `${plural(idle, 'political general')} without a command`]);
+  const total = Math.round(parts.reduce((t, p) => t + p[0], 0) * 10) / 10;
+  return { total, parts };
+}
+
+// What the player can still do this season and what each thing costs. ok=false means not now, with why.
+export function actionList(state, side) {
+  const S = state.sides[side], mine = armiesOf(state, side);
+  const moves = mine.reduce((t, a) => t + Math.max(0, a.moves), 0);
+  const ready = mine.filter(a => a.moves > 0).length;
+  const out = [];
+  const canRecruit = mine.some(a => a.men + RULES.recruit.men <= RULES.maxMen && isSupplied(state, side, a.region));
+  out.push({ name: `Add ${RULES.recruit.men}k men to an army`, cost: RULES.recruit.cost, order: false,
+    ok: S.money >= RULES.recruit.cost && S.manpower >= RULES.recruit.men && canRecruit,
+    why: S.money < RULES.recruit.cost ? 'not enough money' : S.manpower < RULES.recruit.men ? 'not enough recruits' : !canRecruit ? 'no army can take more' : '',
+    note: `also +${money(RULES.recruit.men * RULES.upkeep)} army pay every season after` });
+  out.push({ name: `Raise a new ${RULES.raise.men}k army`, cost: RULES.raise.cost, order: true,
+    ok: S.orders > 0 && S.money >= RULES.raise.cost && S.manpower >= RULES.raise.men && pool(state, side).length > 0 && mine.length < RULES.maxArmies,
+    why: S.orders < 1 ? 'no orders left' : S.money < RULES.raise.cost ? 'not enough money' : S.manpower < RULES.raise.men ? 'not enough recruits' : !pool(state, side).length ? 'no free general' : mine.length >= RULES.maxArmies ? `already ${RULES.maxArmies} armies` : '',
+    note: `also +${money(RULES.raise.men * RULES.upkeep)} army pay every season after` });
+  out.push({ name: 'Change an army\'s general', cost: 0, order: true, ok: S.orders > 0 && pool(state, side).length > 0,
+    why: S.orders < 1 ? 'no orders left' : !pool(state, side).length ? 'no free general' : '' });
+  out.push({ name: 'Move by railroad (farther than one step)', cost: 0, order: true, ok: S.orders > 0 && ready > 0, why: S.orders < 1 ? 'no orders left' : !ready ? 'no army can move' : '' });
+  for (const [id, p] of Object.entries(POLICIES)) {
+    if (p.side !== side || (!p.repeat && state.flags[id])) continue;
+    if (p.from && state.turn < p.from) continue;
+    const why = policyStatus(state, side, id);
+    out.push({ name: p.name, cost: p.cost, order: true, ok: !why, why: why ? why.replace(/\.$/, '').toLowerCase() : '' });
+  }
+  return { moves, ready, armies: mine.length, orders: S.orders, list: out };
+}
+
+// A few suggestions for this season, most urgent first.
+export function seasonPlan(state, side) {
+  const tips = [], foe = enemyOf(side), S = state.sides[side];
+  const V = state.fog === false ? null : visibleSet(state, side);
+  const B = budget(state, side);
+  const U = state.sides.USA.will, mine = armiesOf(state, side);
+  const seenFoe = r => (!V || V.has(r)) ? armiesIn(state, r, foe).reduce((t, a) => t + a.men, 0) : 0;
+  if (B.next < 0) tips.push({ kind: 'bad', text: `Money: next season's army pay (${money(B.pay)}) is more than you'll have (${money(B.money + B.income)}). Don't recruit this season.${side === 'CSA' ? ' Blockade runners or printing money can fill the gap.' : ''}` });
+  else if (B.net < 0) tips.push({ kind: 'warn', text: `Money: your armies cost ${money(-B.net)} a season more than you earn. Every ${RULES.recruit.men}k you add costs another ${money(B.perRecruit)} a season, forever. Keep some money back.` });
+  // Danger: enemy armies you can see next to your key cities or capital.
+  const guard = regionsOf(state, side).filter(id => REGIONS[id].key || REGIONS[id].capital === side);
+  for (const id of guard) {
+    const threat = neighbors(id).reduce((t, n) => t + seenFoe(n), 0);
+    if (!threat) continue;
+    const def = armiesIn(state, id, side).reduce((t, a) => t + a.men, 0);
+    if (threat > def) tips.push({ kind: 'bad', text: `Danger at ${REGIONS[id].name}: about ${Math.round(threat)}k enemy men next door, ${def ? `only ${Math.round(def)}k of yours there` : 'and none of your armies there'}. ${REGIONS[id].capital ? 'Losing your capital costs ' + RULES.capture.capital + ' will.' : 'Losing a key city costs ' + RULES.capture.key + ' will.'} Move an army in and don't move it: armies that stay put dig in.` });
+  }
+  // Good attacks.
+  const best = [];
+  for (const a of mine) {
+    if (a.moves <= 0 || isRouted(state, a)) continue;
+    const group = armiesIn(state, a.region, side).filter(x => x.moves > 0);
+    for (const n of neighbors(a.region)) {
+      if (V && !V.has(n)) continue;
+      if (!armiesIn(state, n, foe).length) continue; // only real armies, not local garrisons
+      if (n === 'KY' && state.turn < RULES.kentuckyNeutral && state.owner.KY !== side) continue;
+      const c = Math.max(...Object.keys(PLANS).map(p => planChance(state, group, n, p) ?? 0));
+      best.push({ a, n, c });
+    }
+  }
+  best.sort((x, y) => y.c - x.c);
+  const good = best.filter(b => b.c >= 0.6);
+  if (good.length) tips.push({ kind: 'good', text: `Good odds: ${good.slice(0, 2).map(b => `${b.a.name} attacking ${REGIONS[b.n].name} (${Math.round(b.c * 100)}%)`).join('; ')}. Attacks under 50% usually lose men and will.` });
+  else if (best.length && side === 'USA') tips.push({ kind: 'info', text: `No attack has good odds yet (best ${Math.round(best[0].c * 100)}%). Add men or wait for a better general, then strike: a loss costs will.` });
+  // Side strategy.
+  if (side === 'CSA') {
+    tips.push({ kind: 'info', text: `Strategy: you don't have to conquer anything. Hold Richmond and the key cities, attack only at good odds, and wear the North down. You win if Union will (${Math.round(U)}) is under ${RULES.election.need} at the ${seasonName(RULES.election.turn)} election, or if you're still standing in ${seasonName(RULES.lastTurn)}.` });
+  } else {
+    const held = keysHeld(state, 'USA').length;
+    const near = KEYS.filter(k => state.owner[k] === 'CSA' && neighbors(k).some(n => state.owner[n] === 'USA')).map(k => REGIONS[k].name);
+    tips.push({ kind: 'info', text: `Strategy: you hold ${held} of 7 key cities and need Richmond or ${RULES.keysToWin} by ${seasonName(RULES.lastTurn)}.${near.length ? ` Within one step of your land: ${near.join(', ')}.` : ''} Keep Union will above ${RULES.election.need} for the ${seasonName(RULES.election.turn)} election.` });
+    if (state.turn >= RULES.election.turn - 4 && state.turn <= RULES.election.turn && U < RULES.election.need + 10)
+      tips.push({ kind: 'bad', text: `Election: Union will is ${Math.round(U)} and Lincoln needs ${RULES.election.need} in ${seasonName(RULES.election.turn)}. Avoid risky attacks; a big win or a key city (Atlanta!) helps most.` });
+  }
+  // Orders.
+  if (S.orders > 0) {
+    const L = actionList(state, side).list.filter(x => x.order && x.ok && x.cost <= Math.max(0, B.next));
+    const pick = side === 'USA' ? ['Build blockade ships', 'River gunboat fleet', 'Raise a new'] : ['Blockade runners', 'Send envoys to Europe', 'Cavalry raid'];
+    const sug = pick.map(p => L.find(x => x.name.startsWith(p))).filter(Boolean).map(x => x.name);
+    tips.push({ kind: 'info', text: `You have ${plural(S.orders, 'government order')} left this season (Government tab).${sug.length ? ` Worth a look: ${sug.join(', ')}.` : ''} Unused orders don't carry over.` });
+  }
+  return tips;
+}
+
+const THE = { USA: 'the Union', CSA: 'the Confederacy' };
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const WHY = {
+  battles: 'lost battles', cities: 'cities and regions taken by the enemy', unpaid: 'seasons the soldiers went unpaid',
+  weariness: 'war weariness (every season from 1862)', occupied: 'home regions under enemy occupation', politics: 'idle political generals',
+  raids: 'Confederate cavalry raids', events: 'events and decisions', election: 'Lincoln\'s re-election',
+};
+const FIX = {
+  battles: 'Attack only at 60% or better, and let armies that stay put dig in to defend.',
+  cities: 'Guard Richmond and the key cities: keep a big army in them, dug in, and watch what moves next door.',
+  unpaid: 'Watch the money line: every 10k men you add costs pay every season. Stop recruiting before army pay passes income.',
+  weariness: 'The longer the war, the more it wears on will. Wins and taken cities are the only things that raise it.',
+  occupied: 'Take your land back, or stop the enemy taking it: each region they hold drains will every season.',
+  events: 'Some history can\'t be avoided. Make up for it with wins.',
+};
+
+// Where a side's will went over the war, biggest first: [{ why, n, text }].
+export function willLosses(state, side) {
+  const W = (state.stats && state.stats.willLost && state.stats.willLost[side]) || {};
+  return Object.entries(W).filter(([, n]) => n >= 0.5).sort((a, b) => b[1] - a[1])
+    .map(([why, n]) => ({ why, n: Math.round(n), text: WHY[why] || why }));
+}
+
+// Why the war ended this way, said to the player.
+export function warSummary(state) {
+  const o = state.over; if (!o) return null;
+  const me = state.side, won = o.winner === me, loser = o.winner === 'USA' ? 'CSA' : 'USA';
+  const lines = [];
+  const U = Math.round(state.sides.USA.will), C = Math.round(state.sides.CSA.will);
+  if (state.sides[loser].will <= 0) lines.push(`${cap(THE[loser])}'s will to fight reached 0.`);
+  else if (o.turn === RULES.election.turn && loser === 'USA') lines.push(`Union will was ${U} at the election; Lincoln needed ${RULES.election.need}.`);
+  else if (o.turn >= RULES.lastTurn) lines.push(`The war ran to ${seasonName(RULES.lastTurn)}. The Union held ${keysHeld(state, 'USA').length} key cities${state.owner.RIC === 'USA' ? ' and Richmond' : ''}; it needed Richmond or ${RULES.keysToWin}.`);
+  const L = willLosses(state, loser);
+  if (L.length) lines.push(`Where ${THE[loser]}'s will went: ${L.slice(0, 4).map(l => `${l.text} ${l.n}`).join(', ')}.`);
+  const unpaid = state.stats.unpaid ? state.stats.unpaid[me] : 0;
+  if (unpaid) lines.push(`Your soldiers went unpaid ${plural(unpaid, 'season')}: each one cost ${RULES.unpaid.will} will and ${RULES.unpaid.morale} spirit in every army.`);
+  const top = !won && L.length ? L[0].why : null;
+  const lesson = top && FIX[top] ? FIX[top] : null;
+  return { won, lines, lesson };
+}

@@ -150,8 +150,9 @@ function upkeepSide(state, side) {
   s.manpower += recruits(state, side);
   if (s.money < 0) {
     s.money = 0;
-    addWill(state, side, -2);
-    for (const a of armiesOf(state, side)) a.morale = clamp(a.morale - 10, 10, 100);
+    addWill(state, side, -RULES.unpaid.will, 'unpaid');
+    if (state.stats.unpaid) state.stats.unpaid[side]++;
+    for (const a of armiesOf(state, side)) a.morale = clamp(a.morale - RULES.unpaid.morale, 10, 100);
     log(state, `${SIDE_NAME[side]} cannot pay its soldiers. Desertion spreads.`);
   }
   const sup = suppliedSet(state, side);
@@ -168,12 +169,12 @@ function upkeepSide(state, side) {
     a.dug = !a.moved;
     if (isWinter(state.turn)) a.men = Math.round(a.men * (1 - RULES.winterLoss) * 10) / 10;
   }
-  if (state.turn >= RULES.weariness.from) addWill(state, side, -RULES.weariness[side]);
+  if (state.turn >= RULES.weariness.from) addWill(state, side, -RULES.weariness[side], 'weariness');
   // Political generals left without a command stir up trouble at home.
   const idle = Object.keys(state.gens).filter(id => state.gens[id].status === 'pool' && GENERALS[id].side === side && GENERALS[id].trait === 'political');
-  if (idle.length) addWill(state, side, -idle.length * RULES.generals.politicalIdle);
+  if (idle.length) addWill(state, side, -idle.length * RULES.generals.politicalIdle, 'politics');
   const lost = Object.keys(REGIONS).filter(id => REGIONS[id].owner === side && state.owner[id] !== side).length;
-  if (lost) addWill(state, side, -lost * RULES.occupied);
+  if (lost) addWill(state, side, -lost * RULES.occupied, 'occupied');
 }
 
 // End the season: the computer moves, everyone is paid, then the calendar turns.
@@ -242,7 +243,7 @@ function election(state) {
   if (w >= RULES.election.need) {
     state.flags.reelected = true;
     addWill(state, 'USA', 5);
-    addWill(state, 'CSA', -10);
+    addWill(state, 'CSA', -10, 'election');
     const text = `Lincoln is re-elected with Northern will at ${Math.round(w)}. The South's last hope of a negotiated peace fades.`;
     (state.carry = state.carry || []).push({ title: 'The 1864 election', text });
     log(state, text, 'end');

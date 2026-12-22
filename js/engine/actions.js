@@ -174,7 +174,7 @@ function raid(state, region) {
   S.orders--; S.money -= R.cost;
   let msg;
   if (rand(state) < R.chance) {
-    addWill(state, 'USA', -R.will);
+    addWill(state, 'USA', -R.will, 'raids');
     state.sides.USA.money = Math.max(0, state.sides.USA.money - R.money);
     state.garrison[region] = Math.max(0, (state.garrison[region] || 0) - R.garrison);
     msg = `Raid on ${REGIONS[region].name}: bridges burned and supplies taken. Union will -${R.will}, Union treasury -$${R.money} million.`;

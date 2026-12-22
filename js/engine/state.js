@@ -29,7 +29,7 @@ export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now()
     flags: {}, lastWin: { USA: -9, CSA: -9 },
     log: [], reports: [], pending: [], over: null, history: [], moves: [], enemyMoves: [],
     later: [], mission: mission && MISSIONS[mission] ? mission : null, lastSeason: null, willAtStart: null, start: 1861, startHeld: [], taken: { USA: {}, CSA: {} },
-    stats: { battles: { USA: 0, CSA: 0 }, won: { USA: 0, CSA: 0 }, lost: { USA: 0, CSA: 0 }, maxBlockade: S.blockade },
+    stats: { battles: { USA: 0, CSA: 0 }, won: { USA: 0, CSA: 0 }, lost: { USA: 0, CSA: 0 }, maxBlockade: S.blockade, willLost: { USA: {}, CSA: {} }, unpaid: { USA: 0, CSA: 0 } },
   };
   for (const id of Object.keys(REGIONS)) { state.owner[id] = REGIONS[id].owner; state.garrison[id] = baseGarrison(id); }
   for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = newGen(g);
@@ -91,8 +91,15 @@ export function log(state, text, kind = 'info') {
 }
 
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-export function addWill(state, side, n) {
-  state.sides[side].will = clamp(Math.round((state.sides[side].will + n) * 10) / 10, 0, 100);
+// why: what caused the change. Losses are added up in stats.willLost so the end screen can say why a side gave up.
+export function addWill(state, side, n, why = 'events') {
+  const before = state.sides[side].will;
+  state.sides[side].will = clamp(Math.round((before + n) * 10) / 10, 0, 100);
+  const lost = before - state.sides[side].will;
+  if (lost > 0 && state.stats) {
+    const W = (state.stats.willLost ||= { USA: {}, CSA: {} })[side];
+    W[why] = Math.round(((W[why] || 0) + lost) * 10) / 10;
+  }
 }
 
 // Local troops and forts guard each home region even with no army there.

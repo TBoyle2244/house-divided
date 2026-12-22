@@ -25,7 +25,7 @@ export function capture(state, region, side, armies = [], report = null) {
   // Losing your own land hurts in full; losing land you had conquered hurts half as much.
   // Taking back your own land restores what losing it cost.
   const liberated = R.owner === side;
-  addWill(state, prev, liberated ? -hit / 2 : -hit);
+  addWill(state, prev, liberated ? -hit / 2 : -hit, 'cities');
   addWill(state, side, liberated ? hit : hit / 2);
   let text = `${SIDE_NAME[side]} takes ${R.name}.`;
   if (R.capital) text = `${SIDE_NAME[side]} captures ${R.name}, the enemy capital!`;

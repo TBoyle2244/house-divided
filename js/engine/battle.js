@@ -101,7 +101,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
   const size = aLoss + dLoss;
   const swing = skirmish ? 0 : clamp(1 + size / 8, 1, 6);
   addWill(state, winSide, swing / 2);
-  addWill(state, loseSide, -swing);
+  addWill(state, loseSide, -swing, 'battles');
   const east = ['NVA', 'FRE', 'RIC', 'SHN', 'MD', 'PHL', 'WAS', 'PEN'].includes(region);
   if (!state.recognized && !skirmish) {
     const r = winSide === 'CSA' ? (east ? 6 : 3) : -(east ? 4 : 2);
@@ -177,7 +177,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
       } else {
         report.notes.push(`${d.name} is surrounded and surrenders with ${d.men}k men.`);
         if (d.gen) state.gens[d.gen].status = 'pool';
-        addWill(state, foe, -5);
+        addWill(state, foe, -5, 'battles');
         state.armies = state.armies.filter(x => x !== d);
       }
     }
