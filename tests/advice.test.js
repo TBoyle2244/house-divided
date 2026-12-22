@@ -51,3 +51,12 @@ test('unpaid seasons and will losses are tracked, and the end screen explains th
   assert.ok(W.lines.some(l => l.includes('unpaid')));
   assert.ok(willLosses(g, 'CSA')[0].n > 0);
 });
+
+test('the end screen names a fallen capital and lost key cities', () => {
+  const g = createGame({ side: 'CSA', seed: 8 });
+  g.owner.RIC = 'USA'; g.taken.USA.RIC = 10; g.owner.VIC = 'USA';
+  g.sides.CSA.will = 0; g.over = { winner: 'USA', turn: 12, why: 'x' };
+  const L = warSummary(g).lines.join(' ');
+  assert.match(L, /Richmond fell in Fall 1863/);
+  assert.match(L, /Vicksburg/);
+});

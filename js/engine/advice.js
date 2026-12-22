@@ -127,7 +127,7 @@ export function seasonPlan(state, side) {
   else if (best.length && side === 'USA') tips.push({ kind: 'info', text: `No attack has good odds yet (best ${Math.round(best[0].c * 100)}%). Add men or wait for a better general, then strike: a loss costs will.` });
   // Side strategy.
   if (side === 'CSA') {
-    tips.push({ kind: 'info', text: `Strategy: you don't have to conquer anything. Hold Richmond and the key cities, attack only at good odds, and wear the North down. You win if Union will (${Math.round(U)}) is under ${RULES.election.need} at the ${seasonName(RULES.election.turn)} election, or if you're still standing in ${seasonName(RULES.lastTurn)}.` });
+    tips.push({ kind: 'info', text: `Strategy: hold Richmond and the key cities dug in, but don't only defend: a South that never attacks loses. Take every attack at 60% or better and retake lost cities. Those wins push Union will (${Math.round(U)} now) toward ${RULES.election.need}; under that at the ${seasonName(RULES.election.turn)} election, you win.` });
   } else {
     const held = keysHeld(state, 'USA').length;
     const near = KEYS.filter(k => state.owner[k] === 'CSA' && neighbors(k).some(n => state.owner[n] === 'USA')).map(k => REGIONS[k].name);
@@ -153,7 +153,7 @@ const WHY = {
   raids: 'Confederate cavalry raids', events: 'events and decisions', election: 'Lincoln\'s re-election',
 };
 const FIX = {
-  battles: 'Attack only at 60% or better, and let armies that stay put dig in to defend.',
+  battles: 'Pick your battles: attack at 60% or better, and keep armies dug in where the enemy is strong. As the South, you still have to win some battles to wear Northern will down.',
   cities: 'Guard Richmond and the key cities: keep a big army in them, dug in, and watch what moves next door.',
   unpaid: 'Watch the money line: every 10k men you add costs pay every season. Stop recruiting before army pay passes income.',
   weariness: 'The longer the war, the more it wears on will. Wins and taken cities are the only things that raise it.',
@@ -179,6 +179,14 @@ export function warSummary(state) {
   else if (o.turn >= RULES.lastTurn) lines.push(`The war ran to ${seasonName(RULES.lastTurn)}. The Union held ${keysHeld(state, 'USA').length} key cities${state.owner.RIC === 'USA' ? ' and Richmond' : ''}; it needed Richmond or ${RULES.keysToWin}.`);
   const L = willLosses(state, loser);
   if (L.length) lines.push(`Where ${THE[loser]}'s will went: ${L.slice(0, 4).map(l => `${l.text} ${l.n}`).join(', ')}.`);
+  const winner = o.winner, lostKeys = KEYS.filter(k => REGIONS[k].owner === loser && state.owner[k] === winner);
+  const capital = Object.keys(REGIONS).find(id => REGIONS[id].capital === loser);
+  if (state.owner[capital] === winner) {
+    const t = state.taken && state.taken[winner] && state.taken[winner][capital];
+    lines.push(`${REGIONS[capital].name} fell${t !== undefined ? ` in ${seasonName(t)}` : ''}: losing the capital alone cost at least ${RULES.capture.capital} will.`);
+  }
+  const others = lostKeys.filter(k => k !== capital);
+  if (others.length) lines.push(`Key cities lost: ${others.map(k => REGIONS[k].name).join(', ')} (at least ${RULES.capture.key} will each).`);
   const unpaid = state.stats.unpaid ? state.stats.unpaid[me] : 0;
   if (unpaid) lines.push(`Your soldiers went unpaid ${plural(unpaid, 'season')}: each one cost ${RULES.unpaid.will} will and ${RULES.unpaid.morale} spirit in every army.`);
   const top = !won && L.length ? L[0].why : null;
