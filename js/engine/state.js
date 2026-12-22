@@ -116,7 +116,7 @@ export function addWill(state, side, n, why = 'events') {
 // Local troops and forts guard each home region even with no army there.
 export function baseGarrison(id) {
   const R = REGIONS[id], G = RULES.garrison;
-  return R.capital ? G.capital : R.key ? G.key : G.base;
+  return R.capital ? G.capital : R.key ? G.key : R.guard ? G.north : G.base;
 }
 // Who fights for a region: its armies, or if none, its garrison.
 export function defendersAt(state, region, side) {

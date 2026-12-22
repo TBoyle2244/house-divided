@@ -77,7 +77,7 @@ function generals(state, side) {
 
 function build(state, side) {
   const S = state.sides[side];
-  const reserve = Math.round(menOf(state, side) * RULES.upkeep * 0.5);
+  const reserve = Math.round(menOf(state, side) * RULES.upkeep[side] * 0.5);
   const free = pool(state, side);
   if (S.orders > 0 && free.length && armiesOf(state, side).length < 5 && S.money >= RULES.raise.cost + reserve && S.manpower >= RULES.raise.men) {
     const home = side === 'USA' ? ['OHI', 'KY', 'CAI', 'WAS', 'PHL'] : ['ATL', 'CAR', 'CHA', 'RIC', 'MOB'];

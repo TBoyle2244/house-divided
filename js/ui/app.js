@@ -128,7 +128,7 @@ function startScreen() {
     <p class="muted">${ui.startSide === 'USA'
       ? 'Restore the Union. You have more men, money and factories, but you must invade and conquer, and Northern voters may tire of the war before you win.'
       : 'Win independence. You don\'t have to conquer the North, only outlast it: hold your key cities and make the war cost more than Northern voters will pay. Note: the Confederacy fought to keep slavery. The game shows that history plainly.'}</p>
-    ${ui.startSide === 'CSA' ? `<div class="warn"><b>The harder side.</b> The North earns more money and gets about twice as many new recruits every season. Attacking wears your armies down faster than you can replace them. Guard your key cities dug in (+${Math.round((RULES.dugIn - 1) * 100)}% on defense, and ${Math.round((RULES.homeGround - 1) * 100)}% more on your own land), but digging in alone loses. You also have to win battles: hit Union armies when your odds are 60% or better, and take back your cities. Those wins are what push Northern will under ${RULES.election.need} by the November 1864 election, which is how the South usually wins.</div>` : ''}
+    ${ui.startSide === 'CSA' ? `<div class="warn"><b>The harder side.</b> The North earns more money and gets about four times as many new recruits every season. Attacking wears your armies down faster than you can replace them. Guard your key cities dug in (+${Math.round((RULES.dugIn - 1) * 100)}% on defense, and ${Math.round((RULES.homeGround - 1) * 100)}% more on your own land), but digging in alone loses. You also have to win battles: hit Union armies when your odds are 60% or better, and take back your cities. Those wins are what push Northern will under ${RULES.election.need} by the November 1864 election, which is how the South usually wins.</div>` : ''}
     <div class="seg">${Object.entries(DIFFICULTY).map(([k, d]) => `<button class="${ui.startDiff === k ? 'on' : ''}" data-act="pick-diff" data-diff="${k}">${d.label}</button>`).join('')}</div>
     <p class="muted">${DIFFICULTY[ui.startDiff].note}</p>
     <div class="seg"><button class="${ui.startFog ? 'on' : ''}" data-act="pick-fog" data-fog="1">Fog of war on</button><button class="${ui.startFog ? '' : 'on'}" data-act="pick-fog" data-fog="0">Off</button></div>
@@ -278,7 +278,7 @@ function armiesTab() {
 // Where new soldiers come from, said where you can use them.
 function newTroopsCard() {
   const S = game.sides[game.side];
-  return `<div class="card"><b>New troops</b><div class="muted">Every season about ${recruits(game, game.side)}k new men join your recruit pool (you have ${Math.round(S.manpower)}k now). They don't appear on the map until you use them: tap +${RULES.recruit.men}k under an army (${money(RULES.recruit.cost)}), or raise a whole new army on the Government tab (${RULES.raise.men}k, ${money(RULES.raise.cost)}, 1 order).</div></div>`;
+  return `<div class="card"><b>New troops</b><div class="muted">Every season about ${Math.round(recruits(game, game.side))}k new men join your recruit pool (you have ${Math.round(S.manpower)}k now). They don't appear on the map until you use them: tap +${RULES.recruit.men}k under an army (${money(RULES.recruit.cost)}), or raise a whole new army on the Government tab (${RULES.raise.men}k, ${money(RULES.raise.cost)}, 1 order).</div></div>`;
 }
 function recruitBtn(a) {
   const S = game.sides[game.side];
@@ -308,7 +308,7 @@ function planTab() {
     <div class="card money">
       <div class="row"><span class="grow">In the treasury now</span><b>${money(B.money)}</b></div>
       <div class="row"><span class="grow">Coming in next season</span><b class="pos">+${money(B.income)}</b></div>
-      <div class="row"><span class="grow">Army pay (${menOf(game, me)}k men × $${RULES.upkeep}M per 1,000)</span><b class="neg">−${money(B.pay)}</b></div>
+      <div class="row"><span class="grow">Army pay (${menOf(game, me)}k men × $${RULES.upkeep[me]}M per 1,000)</span><b class="neg">−${money(B.pay)}</b></div>
       <div class="row total"><span class="grow">Next season you'll have</span><b class="${B.next < 0 ? 'neg' : ''}">${money(B.next)}</b></div>
       ${B.warn ? `<div class="tip bad">${esc(B.warn)}</div>` : `<div class="muted">You earn ${money(B.net)} a season more than you pay. Every ${RULES.recruit.men}k men you add costs ${money(B.perRecruit)} more a season.</div>`}
       ${me === 'CSA' ? `<div class="muted">The blockade (${Math.round(game.blockade)}) cuts your port and cotton income, so expect it to shrink as the war goes on.</div>` : ''}
@@ -319,7 +319,7 @@ function planTab() {
     <h3>What you can still do</h3>
     <div class="card"><div><b>Army moves:</b> ${L.ready} of your ${L.armies} armies can still move (${plural(L.moves, 'move')} left). Moving and attacking are free. Each army moves once a season; fast generals twice.</div>
       <div><b>Government orders:</b> ${L.orders} of ${RULES.orders} left. Unused orders don't carry over.</div>
-      <div><b>Recruits:</b> ${Math.round(S.manpower)}k men waiting (+${recruits(game, me)}k a season).</div></div>
+      <div><b>Recruits:</b> ${Math.round(S.manpower)}k men waiting (+${Math.round(recruits(game, me))}k a season).</div></div>
     <table class="acts"><tr><th>Action</th><th>Cost</th><th>Orders</th><th>Now?</th></tr>${L.list.map(row).join('')}</table>
   </div>`;
 }
@@ -348,7 +348,7 @@ function govTab() {
     <div class="row"><h2 class="grow">Government</h2><button class="qbtn" data-act="guide-open" data-sec="gov">?</button></div>
     <div class="card">
       <div>Treasury <b>${money(S.money)}</b>: income ${money(income(game, me))} a season, army pay ${money(upkeep(game, me))}.</div>
-      <div>Recruit pool <b>${Math.round(S.manpower)}k</b>: +${recruits(game, me)}k new men a season. Use them below to grow an army or raise a new one.</div>
+      <div>Recruit pool <b>${Math.round(S.manpower)}k</b>: +${Math.round(recruits(game, me))}k new men a season. Use them below to grow an army or raise a new one.</div>
       <div>Orders left <b>${S.orders}</b> of ${RULES.orders} (raising armies, changing generals and policies each use one).</div>
     </div>
     <h3>Recruit (no order needed)</h3>

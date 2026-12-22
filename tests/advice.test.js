@@ -58,7 +58,8 @@ test('the end screen names a fallen capital and lost key cities', () => {
   g.sides.CSA.will = 0; g.over = { winner: 'USA', turn: 12, why: 'x' };
   const L = warSummary(g).lines.join(' ');
   assert.match(L, /Richmond fell in Fall 1863/);
-  assert.match(L, /Vicksburg/);
+  assert.match(L, /still held by the enemy at the end: Vicksburg/);
+  g.taken.USA.NSH = 3; assert.match(warSummary(g).lines.join(' '), /taken back: Nashville \(Winter 1861–62\)/);
 });
 
 import { appointSecond, changeGeneral } from '../js/engine/actions.js';
@@ -100,4 +101,16 @@ test('every free general gets advice on where he fits', () => {
   const GA = generalAdvice(g, 'CSA');
   assert.equal(GA.length, pool(g, 'CSA').length);
   for (const x of GA) assert.ok(x.text.length > 20 && ['command', 'second', 'wait'].includes(x.kind));
+});
+
+import { neighbors, REGIONS } from '../js/data/regions.js';
+import { baseGarrison } from '../js/engine/state.js';
+import { recruits, upkeep } from '../js/engine/turn.js';
+test('history: no road from East Tennessee to the Carolinas, strong Northern home guards, the South short of men', () => {
+  assert.ok(!neighbors('ETN').includes('CAR') && !neighbors('CAR').includes('ETN'));
+  for (const id of ['PHL', 'OHI', 'CAI', 'MD']) assert.equal(baseGarrison(id), RULES.garrison.north);
+  const g = createGame({ side: 'CSA', seed: 14 });
+  const home = Object.keys(REGIONS).filter(id => REGIONS[id].owner === 'CSA').reduce((t, id) => t + REGIONS[id].men, 0);
+  assert.ok(Math.abs(recruits(g, 'CSA') - (RULES.baseMen.CSA + home * RULES.regionMen.CSA)) < 1e-9);
+  assert.equal(upkeep(g, 'CSA'), Math.round(armiesOf(g, 'CSA').reduce((t, a) => t + a.men, 0) * RULES.upkeep.CSA));
 });

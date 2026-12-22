@@ -15,7 +15,7 @@ export const SCENARIOS = {
     blurb: 'Grant has taken Forts Henry and Donelson and Nashville has fallen. McClellan\'s huge army is ready to move on Richmond. Lee is not yet in command.',
     union: ['MO', 'KY', 'NSH'],
     flags: { gunboats: true },
-    sides: { USA: { money: 40, manpower: 60, will: 66 }, CSA: { money: 30, manpower: 45, will: 79 } },
+    sides: { USA: { money: 40, manpower: 60, will: 52 }, CSA: { money: 30, manpower: 45, will: 79 } },
     blockade: 30, recognition: 30,
     retired: [],
     armies: [

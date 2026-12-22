@@ -6,10 +6,11 @@ export const RULES = {
   raise: { men: 15, cost: 35 },
   maxArmies: 7,
   maxMen: 120,               // largest army one general can lead (thousands)
-  upkeep: 0.4,
+  upkeep: { USA: 0.4, CSA: 0.38 }, // $ millions per 1,000 men each season. Southern soldiers got less, in paper money, and food was impressed from farms
   unpaid: { will: 2, morale: 10 }, // a season the treasury can't cover army pay: will lost, and every army's spirit               // $ millions per 1,000 men each season
   baseIncome: { USA: 13, CSA: 12 },  // money from the rest of each nation, beyond the map
   baseMen: { USA: 6, CSA: 3 },
+  regionMen: { USA: 1, CSA: 0.4 }, // share of each home region's men who volunteer each season: the South ran short of men
   rest: 10,                  // spirit regained by an army that does not attack in a season
   organizerRest: 10,         // extra rest for an organizer general
   defenseEdge: 1.2,          // rifled muskets: every defender fights 20% harder
@@ -33,13 +34,13 @@ export const RULES = {
   runners: { cost: 15, base: 25 },   // blockade runners: $ millions back = base x the share of ships that get through
   raid: { cost: 10, chance: 0.6, will: 0.5, money: 10, garrison: 2, lost: 3 }, // Confederate cavalry raid on a Union region
   recognized: { money: 60, blockade: -30, will: 15, unionWill: -10 },
-  garrison: { base: 6, key: 10, capital: 15, regrow: 2 }, // local troops and forts (thousands) in home regions
+  garrison: { base: 6, key: 10, capital: 15, north: 18, regrow: 2 }, // local troops and forts (thousands) in home regions; north: the big Northern states (home guards and militia)
   occupy: { normal: 5, key: 8 }, // men an army leaves behind to hold each enemy region it takes
   occupied: 0.2,             // will lost each season for every home region the enemy holds
   erode: 2,                  // a garrison on conquered land with no friendly army in or next to it loses this much (k) a season
   occupiedIncome: 0.25,      // share of a conquered region's income the new owner gets (and no recruits)
   second: { bonus: 0.05 },   // a second-in-command adds 5% to his army's strength, and takes over if the commander falls
-  generals: { winsToGrow: 3, max: 5, wound: 0.06, killed: 0.02, woundSeasons: 1, politicalIdle: 0.5 },
+  generals: { winsToGrow: 3, max: 5, wound: 0.06, killed: 0.02, woundSeasons: 1, politicalIdle: 0.25 },
   vision: { army: 2, cavalry: 3, region: 1 }, // how many regions away you can see enemy armies
   capture: { normal: 0.5, key: 3, capital: 15 },
   weariness: { from: 4, USA: 0.25, CSA: 0.5 }, // will lost each season once the war drags on

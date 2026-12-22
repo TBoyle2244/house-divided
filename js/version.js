@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 export const CHANGELOG = [
+  { v: '0.12.0', date: '2026-12-22', text: 'The West falls closer to the real schedule: no road from East Tennessee to the Carolinas, and strong home guards in the big Northern states. The South gets fewer new men but pays its soldiers less, so it can keep recruiting longer and runs short of men, as it really did. The end screen says which key cities were lost for good and which were taken back.' },
   { v: '0.11.0', date: '2026-12-22', text: 'Spare generals can join an army as second-in-command: +5% strength, and they take over if the commander falls. Every free general now says where he fits best and why. 1863 start: Confederate will 63.' },
   { v: '0.10.1', date: '2026-12-22', text: 'Better advice for the South: digging in alone loses, so the tips now say to win battles at good odds and retake cities. The end screen names a fallen capital and lost key cities.' },
   { v: '0.10.0', date: '2026-12-22', text: 'New Plan tab: what to do this season, every way to win or lose and how close you are, a money line for next season, and every action with its price. Warnings before you run out of money, and the end screen says why you won or lost.' },
