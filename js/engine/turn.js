@@ -2,7 +2,7 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { EVENTS } from '../data/events.js';
 import { RULES, DIFFICULTY } from './rules.js';
-import { newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME } from './state.js';
+import { newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME, stepUp } from './state.js';
 import { checkVictory, finalVerdict, end } from './victory.js';
 import { MISSIONS } from '../data/scenarios.js';
 import { aiTurn } from './ai.js';
@@ -59,7 +59,7 @@ export function beginTurn(state) {
   for (const [id, g] of Object.entries(GENERALS)) {
     if (!g.gone || g.gone.turn !== state.turn || state.gens[id].status === 'dead') continue;
     state.gens[id].status = 'dead';
-    for (const a of state.armies) if (a.gen === id) a.gen = null;
+    for (const a of state.armies) { if (a.gen === id) { a.gen = null; stepUp(state, a); } if (a.second === id) a.second = null; }
     state.news.push({ title: `${g.name} is dead`, text: g.gone.text, side: g.side });
   }
   for (const [id, g] of Object.entries(state.gens)) {
@@ -109,9 +109,12 @@ export function applyOption(state, o) {
   if (kind === 'fire' || kind === 'replace') {
     const army = state.armies.find(x => x.gen === a);
     state.gens[a].status = 'retired'; // removed from command for good, as really happened
+    for (const x of state.armies) if (x.second === a) x.second = null;
     if (army) {
       army.gen = null;
       if (b && state.gens[b] && state.gens[b].status === 'pool') { army.gen = b; state.gens[b].status = 'army'; }
+      else if (b && army.second === b) { army.second = null; army.gen = b; state.gens[b].status = 'army'; }
+      else stepUp(state, army);
     }
   }
 }
@@ -171,7 +174,8 @@ function upkeepSide(state, side) {
   }
   if (state.turn >= RULES.weariness.from) addWill(state, side, -RULES.weariness[side], 'weariness');
   // Political generals left without a command stir up trouble at home.
-  const idle = Object.keys(state.gens).filter(id => state.gens[id].status === 'pool' && GENERALS[id].side === side && GENERALS[id].trait === 'political');
+  // A seat as second-in-command doesn't satisfy them: they want an army of their own.
+  const idle = Object.keys(state.gens).filter(id => ['pool', 'second'].includes(state.gens[id].status) && GENERALS[id].side === side && GENERALS[id].trait === 'political');
   if (idle.length) addWill(state, side, -idle.length * RULES.generals.politicalIdle, 'politics');
   const lost = Object.keys(REGIONS).filter(id => REGIONS[id].owner === side && state.owner[id] !== side).length;
   if (lost) addWill(state, side, -lost * RULES.occupied, 'occupied');

@@ -60,3 +60,44 @@ test('the end screen names a fallen capital and lost key cities', () => {
   assert.match(L, /Richmond fell in Fall 1863/);
   assert.match(L, /Vicksburg/);
 });
+
+import { appointSecond, changeGeneral } from '../js/engine/actions.js';
+import { pool, stepUp } from '../js/engine/state.js';
+import { generalAdvice } from '../js/engine/advice.js';
+import { attackPower } from '../js/engine/battle.js';
+
+test('a second-in-command adds strength, steps up, and can be promoted', () => {
+  const g = createGame({ side: 'USA', seed: 11, start: 1863 });
+  const a = armiesOf(g, 'USA').find(x => x.gen);
+  const free = pool(g, 'USA')[0];
+  assert.ok(free, 'the Union has a free general in 1863');
+  const before = attackPower(g, [a], a.region);
+  assert.ok(appointSecond(g, 'USA', a.id, free).ok);
+  assert.equal(g.gens[free].status, 'second');
+  assert.ok(!pool(g, 'USA').includes(free));
+  assert.ok(Math.abs(attackPower(g, [a], a.region) / before - (1 + RULES.second.bonus)) < 1e-9);
+  const old = a.gen; a.gen = null; g.gens[old].status = 'wounded';
+  assert.equal(stepUp(g, a), free);
+  assert.equal(a.gen, free); assert.equal(a.second, null); assert.equal(g.gens[free].status, 'army');
+});
+
+test('a second can be promoted to lead another army, and sent back', () => {
+  const g = createGame({ side: 'USA', seed: 12, start: 1863 });
+  const [a, b] = armiesOf(g, 'USA');
+  const free = pool(g, 'USA')[0];
+  appointSecond(g, 'USA', a.id, free);
+  assert.ok(changeGeneral(g, 'USA', b.id, free).ok);
+  assert.equal(b.gen, free); assert.equal(a.second, null);
+  const f2 = pool(g, 'USA')[0];
+  g.sides.USA.orders = 2;
+  appointSecond(g, 'USA', a.id, f2);
+  assert.ok(appointSecond(g, 'USA', a.id, null).ok);
+  assert.equal(g.gens[f2].status, 'pool');
+});
+
+test('every free general gets advice on where he fits', () => {
+  const g = createGame({ side: 'CSA', seed: 13, start: 1863 });
+  const GA = generalAdvice(g, 'CSA');
+  assert.equal(GA.length, pool(g, 'CSA').length);
+  for (const x of GA) assert.ok(x.text.length > 20 && ['command', 'second', 'wait'].includes(x.kind));
+});

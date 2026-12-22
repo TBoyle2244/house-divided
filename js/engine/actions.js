@@ -104,12 +104,37 @@ export function changeGeneral(state, side, armyId, gen) {
   const army = armyById(state, armyId);
   if (!army || army.side !== side) return fail('Pick one of your armies.');
   if (s.orders < 1) return fail('No government orders left this season.');
-  if (!pool(state, side).includes(gen)) return fail('That general is not free.');
+  const from = state.armies.find(x => x.side === side && x.second === gen); // a second-in-command can be promoted to lead any army
+  if (!from && !pool(state, side).includes(gen)) return fail('That general is not free.');
   s.orders--;
   if (army.gen) state.gens[army.gen].status = 'pool';
+  if (from) from.second = null;
   army.gen = gen;
   state.gens[gen].status = 'army';
   log(state, `${genName(gen)} takes command of ${army.name}.`);
+  return { ok: true };
+}
+
+// A free general joins an army as second-in-command (1 order). Pass gen = null to send the second back to the pool (no order).
+export function appointSecond(state, side, armyId, gen) {
+  const s = state.sides[side];
+  const army = armyById(state, armyId);
+  if (!army || army.side !== side) return fail('Pick one of your armies.');
+  if (!gen) {
+    if (!army.second) return fail('That army has no second-in-command.');
+    state.gens[army.second].status = 'pool';
+    log(state, `${genName(army.second)} leaves ${army.name}.`);
+    army.second = null;
+    return { ok: true };
+  }
+  if (s.orders < 1) return fail('No government orders left this season.');
+  if (!pool(state, side).includes(gen)) return fail('That general is not free.');
+  if (!army.gen) return fail('Give the army a commander first.');
+  s.orders--;
+  if (army.second) state.gens[army.second].status = 'pool';
+  army.second = gen;
+  state.gens[gen].status = 'second';
+  log(state, `${genName(gen)} joins ${army.name} as second-in-command.`);
   return { ok: true };
 }
 

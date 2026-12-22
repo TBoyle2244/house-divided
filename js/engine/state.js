@@ -65,7 +65,7 @@ function applyScenario(state, start, sc) {
 }
 
 export function addArmy(state, side, name, region, men, gen) {
-  const army = { id: state.nextId++, name, side, region, men, morale: 80, gen: gen || null, moves: 0, fought: false, moved: false, dug: false };
+  const army = { id: state.nextId++, name, side, region, men, morale: 80, gen: gen || null, second: null, moves: 0, fought: false, moved: false, dug: false };
   if (gen) state.gens[gen].status = 'army';
   state.armies.push(army);
   return army;
@@ -82,6 +82,17 @@ export const newGen = g => ({ status: g.from <= 0 ? 'pool' : 'future', wins: 0, 
 export const genRating = (gen, kind, state) => (gen ? Math.min(5, GENERALS[gen][kind] + ((state && state.gens[gen] && state.gens[gen][kind]) || 0)) : 1);
 export const genName = gen => (gen ? GENERALS[gen].name : 'No commander');
 export const pool = (state, side) => Object.keys(state.gens).filter(id => state.gens[id].status === 'pool' && GENERALS[id].side === side);
+// When an army loses its commander, its second-in-command takes over.
+export function stepUp(state, army) {
+  if (army.gen || !army.second) return null;
+  army.gen = army.second; army.second = null;
+  state.gens[army.gen].status = 'army';
+  return army.gen;
+}
+// Send an army's generals back to the free pool (its army is gone).
+export function freeGenerals(state, army) {
+  for (const g of [army.gen, army.second]) if (g && state.gens[g] && ['army', 'second'].includes(state.gens[g].status)) state.gens[g].status = 'pool';
+}
 export const movesFor = army => (army.gen && GENERALS[army.gen].trait === 'fast' ? 2 : 1);
 export const isAI = (state, side) => state.side !== side;
 

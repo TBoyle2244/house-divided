@@ -4,7 +4,7 @@ import { GENERALS } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { defendersAt, armiesIn, armiesOf, enemyOf, pool, menOf, genRating } from './state.js';
 import { attackPower, defensePower, odds, bestPlan, isRouted } from './battle.js';
-import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, raidTargets } from './actions.js';
+import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, appointSecond, enactPolicy, policyStatus, raidTargets } from './actions.js';
 import { checkVictory } from './victory.js';
 import { suppliedSet } from './supply.js';
 import { rand } from './rng.js';
@@ -69,7 +69,8 @@ function generals(state, side) {
   const score = g => (g ? genRating(g, 'atk', state) + genRating(g, 'def', state) + (GENERALS[g].trait === 'political' ? 1 : 0) : 0);
   for (const a of armiesOf(state, side).sort((x, y) => y.men - x.men)) {
     if (S.orders < 1) return;
-    const best = pool(state, side).sort((x, y) => score(y) - score(x))[0];
+    const seconds = armiesOf(state, side).map(x => x.second).filter(Boolean);
+    const best = [...pool(state, side), ...seconds].sort((x, y) => score(y) - score(x))[0];
     if (best && score(best) >= score(a.gen) + 2) changeGeneral(state, side, a.id, best);
   }
 }
@@ -164,6 +165,19 @@ export function aiTurn(state, side) {
   build(state, side);
   rails(state, side);
   moves(state, side);
+  seconds(state, side);
+}
+
+// Leftover orders put the best free generals to work as seconds-in-command.
+function seconds(state, side) {
+  const S = state.sides[side];
+  const score = g => genRating(g, 'atk', state) + genRating(g, 'def', state);
+  for (const a of armiesOf(state, side).filter(x => x.gen && !x.second).sort((x, y) => y.men - x.men)) {
+    if (S.orders < 1) return;
+    const g = pool(state, side).sort((x, y) => score(y) - score(x))[0];
+    if (!g) return;
+    appointSecond(state, side, a.id, g);
+  }
 }
 
 

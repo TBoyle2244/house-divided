@@ -19,7 +19,7 @@ export function visibleSet(state, side) {
   };
   for (const id of Object.keys(REGIONS)) if (state.owner[id] === side) spread(id, RULES.vision.region);
   for (const a of armiesOf(state, side)) {
-    const cav = a.gen && GENERALS[a.gen].trait === 'cavalry';
+    const cav = [a.gen, a.second].some(g => g && GENERALS[g].trait === 'cavalry');
     spread(a.region, cav ? RULES.vision.cavalry : RULES.vision.army);
   }
   return seen;

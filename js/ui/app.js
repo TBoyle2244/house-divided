@@ -3,7 +3,7 @@ import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from '../engine/rules.js';
 import { genRating, SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf } from '../engine/state.js';
 import { planChance, PLANS, isRouted } from '../engine/battle.js';
-import { raidTargets, runnersPay, railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
+import { raidTargets, runnersPay, railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, appointSecond, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
 import { createGame, endTurn, income, upkeep, recruits, pendingEvent, chooseEvent } from '../engine/turn.js';
 import { checkVictory } from '../engine/victory.js';
 import { isSupplied, suppliedSet } from '../engine/supply.js';
@@ -14,7 +14,7 @@ import { guideHTML } from './guide.js';
 import { VERSION } from '../version.js';
 import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
-import { goals, budget, willDrift, actionList, seasonPlan, warSummary } from '../engine/advice.js';
+import { goals, budget, willDrift, actionList, seasonPlan, warSummary, generalAdvice, TRAIT_USE } from '../engine/advice.js';
 
 const KEY = 'house-divided-save';
 const $ = sel => document.querySelector(sel);
@@ -218,6 +218,7 @@ function armyCard(a, picked) {
   return `<div class="army ${a.side}${picked ? ' picked' : ''}" data-act="pick-army" data-id="${a.id}">
     <div class="row"><span class="name grow">${esc(a.name)}</span><b>${Math.round(a.men)}k</b></div>
     <div class="muted">${esc(genName(a.gen))}${g ? ` · attack ${genRating(a.gen, 'atk', game)} · defense ${genRating(a.gen, 'def', game)}` : ' · attack 1 · defense 1'} ${trait}${g && game.gens[a.gen].wins ? `<span class="tag">${game.gens[a.gen].wins} wins</span>` : ''}</div>
+    ${a.second ? `<div class="muted">Second: ${esc(genName(a.second))} · attack ${genRating(a.second, 'atk', game)} · defense ${genRating(a.second, 'def', game)} <span class="tag">+${Math.round(RULES.second.bonus * 100)}%</span></div>` : ''}
     <div class="muted">Spirit <span class="spirit"><i style="width:${a.morale}%"></i></span> ${Math.round(a.morale)}
       ${a.side === game.side ? (a.moves > 0 ? `<span class="tag">${a.moves} move${a.moves > 1 ? 's' : ''} left</span>` : '<span class="tag">done</span>') : ''}
       ${a.dug ? '<span class="tag">dug in</span>' : ''}${isRouted(game, a) ? '<span class="tag bad">routed</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
@@ -327,7 +328,7 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 // ---------- Government tab ----------
 function govTab() {
   const me = game.side, S = game.sides[me];
-  const mine = armiesOf(game, me), free = pool(game, me);
+  const mine = armiesOf(game, me), free = pool(game, me), GA = generalAdvice(game, me), seconds = mine.filter(a => a.second);
   const sup = suppliedSet(game, me);
   const homes = regionsOf(game, me).filter(id => sup.has(id) && !armiesIn(game, id, enemyOf(me)).length);
   const genOpt = free.map(g => `<option value="${g}">${esc(GENERALS[g].name)} (${genRating(g, 'atk', game)}/${genRating(g, 'def', game)})</option>`).join('');
@@ -359,9 +360,14 @@ function govTab() {
     ${free.length ? `<div class="row wrap" style="margin:6px 0"><select id="raise-region">${homes.map(r => `<option value="${r}">${REGIONS[r].name}</option>`).join('')}</select>
       <select id="raise-gen">${genOpt}</select><button class="small" data-act="raise" ${S.orders < 1 || S.money < RULES.raise.cost || S.manpower < RULES.raise.men || mine.length >= RULES.maxArmies ? 'disabled' : ''}>Raise</button></div>` : '<p class="muted">No free generals right now.</p>'}
     <h3>Generals without an army</h3>
-    ${free.length ? free.map(g => `<div class="card"><b>${esc(GENERALS[g].name)}</b> <span class="muted">attack ${genRating(g, 'atk', game)} · defense ${genRating(g, 'def', game)}</span>${GENERALS[g].trait === 'political' ? ' <span class="tag pol">political: costs will while idle</span>' : ''}${GENERALS[g].trait === 'cavalry' ? ' <span class="tag cav">cavalry</span>' : ''}${GENERALS[g].note ? `<div class="muted">${esc(GENERALS[g].note)}</div>` : ''}
-      <div class="row" style="margin-top:6px"><select data-gen="${g}" class="assign">${mine.map(a => `<option value="${a.id}">${esc(a.name)} (now ${esc(genName(a.gen))})</option>`).join('')}</select>
-      <button class="small" data-act="assign" data-gen="${g}" ${S.orders < 1 ? 'disabled' : ''}>Give command</button></div></div>`).join('') : '<p class="muted">None. New generals arrive as the war goes on.</p>'}
+    <div class="muted">Each army has one commander. A spare general can join an army as its second-in-command (1 order): the army fights ${Math.round(RULES.second.bonus * 100)}% stronger, and he takes over at once if the commander is wounded or killed. Each card says where that general fits best.</div>
+    ${free.length ? free.map(g => { const adv = GA.find(x => x.gen === g) || {}; return `<div class="card"><b>${esc(GENERALS[g].name)}</b> <span class="muted">attack ${genRating(g, 'atk', game)} · defense ${genRating(g, 'def', game)}</span>${GENERALS[g].trait === 'political' ? ' <span class="tag pol">political: costs will while idle</span>' : ''}${GENERALS[g].trait === 'cavalry' ? ' <span class="tag cav">cavalry</span>' : ''}${GENERALS[g].note ? `<div class="muted">${esc(GENERALS[g].note)}</div>` : ''}
+      ${adv.text ? `<div class="tip ${adv.kind === 'command' ? 'good' : 'info'}"><b>Where he fits:</b> ${esc(adv.text)}${adv.trait ? `<div class="muted">${esc(adv.trait)}</div>` : ''}</div>` : ''}
+      <div class="row wrap" style="margin-top:6px"><select data-gen="${g}" class="assign">${mine.map(a => `<option value="${a.id}" ${adv.army === a.id ? 'selected' : ''}>${esc(a.name)} (now ${esc(genName(a.gen))}${a.second ? `, second ${esc(genName(a.second))}` : ''})</option>`).join('')}</select>
+      <button class="small" data-act="assign" data-gen="${g}" ${S.orders < 1 ? 'disabled' : ''}>Give command</button><button class="small" data-act="second" data-gen="${g}" ${S.orders < 1 ? 'disabled' : ''}>Make second</button></div></div>`; }).join('') : '<p class="muted">None. New generals arrive as the war goes on.</p>'}
+    ${seconds.length ? `<h3>Seconds-in-command</h3>${seconds.map(a => `<div class="card"><b>${esc(genName(a.second))}</b> <span class="muted">attack ${genRating(a.second, 'atk', game)} · defense ${genRating(a.second, 'def', game)}, second in ${esc(a.name)}</span>
+      <div class="row wrap" style="margin-top:6px"><select data-gen="${a.second}" class="assign">${mine.map(x => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)} (now ${esc(genName(x.gen))})</option>`).join('')}</select>
+      <button class="small" data-act="assign" data-gen="${a.second}" ${S.orders < 1 ? 'disabled' : ''}>Give command</button><button class="small" data-act="unsecond" data-id="${a.id}">Send back</button></div></div>`).join('')}` : ''}
     ${hurt.length ? `<h3>Wounded</h3>${hurt.map(g => `<div class="muted">${esc(GENERALS[g].name)}: back in ${seasonName(game.gens[g].back)}</div>`).join('')}` : ''}
     <h3>Policies</h3>${pol}
   </div>`;
@@ -595,6 +601,8 @@ function onClick(e) {
     case 'attack': { closeModal(); const a = armyById(game, ui.armyId); if (a) doAct(() => moveArmy(game, a.id, el.dataset.to, { plan: el.dataset.plan })); return; }
     case 'recruit': return doAct(() => { const r = recruit(game, game.side, +el.dataset.id); if (r.ok) ui.tutRecruited = true; return r; });
     case 'raise': return doAct(() => raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value));
+    case 'second': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return doAct(() => appointSecond(game, game.side, +sel.value, el.dataset.gen)); }
+    case 'unsecond': return doAct(() => appointSecond(game, game.side, +el.dataset.id, null));
     case 'assign': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return doAct(() => changeGeneral(game, game.side, +sel.value, el.dataset.gen)); }
     case 'policy': { const id = el.dataset.id; const t = $(`#target-${id}`); return doAct(() => enactPolicy(game, game.side, id, t ? t.value : undefined)); }
     case 'undo': { const prev = ui.undo.pop(); if (prev) { game = deserialize(prev); ui.armyId = null; ui.region = null; save(); render(); toast('Undone.'); } return; }

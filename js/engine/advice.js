@@ -3,7 +3,7 @@
 import { RULES } from './rules.js';
 import { REGIONS, KEYS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
-import { SIDE_NAME, enemyOf, seasonName, armiesOf, armiesIn, defendersAt, keysHeld, regionsOf, pool, isAI } from './state.js';
+import { SIDE_NAME, enemyOf, seasonName, armiesOf, armiesIn, defendersAt, keysHeld, regionsOf, pool, isAI, genRating, genName } from './state.js';
 import { income, upkeep } from './turn.js';
 import { planChance, PLANS, isRouted } from './battle.js';
 import { POLICIES, policyStatus, runnersPay } from './actions.js';
@@ -79,6 +79,8 @@ export function actionList(state, side) {
     ok: S.orders > 0 && S.money >= RULES.raise.cost && S.manpower >= RULES.raise.men && pool(state, side).length > 0 && mine.length < RULES.maxArmies,
     why: S.orders < 1 ? 'no orders left' : S.money < RULES.raise.cost ? 'not enough money' : S.manpower < RULES.raise.men ? 'not enough recruits' : !pool(state, side).length ? 'no free general' : mine.length >= RULES.maxArmies ? `already ${RULES.maxArmies} armies` : '',
     note: `also +${money(RULES.raise.men * RULES.upkeep)} army pay every season after` });
+  out.push({ name: 'Second-in-command for an army', cost: 0, order: true, ok: S.orders > 0 && pool(state, side).length > 0 && mine.some(a => a.gen),
+    why: S.orders < 1 ? 'no orders left' : !pool(state, side).length ? 'no free general' : '' });
   out.push({ name: 'Change an army\'s general', cost: 0, order: true, ok: S.orders > 0 && pool(state, side).length > 0,
     why: S.orders < 1 ? 'no orders left' : !pool(state, side).length ? 'no free general' : '' });
   out.push({ name: 'Move by railroad (farther than one step)', cost: 0, order: true, ok: S.orders > 0 && ready > 0, why: S.orders < 1 ? 'no orders left' : !ready ? 'no army can move' : '' });
@@ -89,6 +91,40 @@ export function actionList(state, side) {
     out.push({ name: p.name, cost: p.cost, order: true, ok: !why, why: why ? why.replace(/\.$/, '').toLowerCase() : '' });
   }
   return { moves, ready, armies: mine.length, orders: S.orders, list: out };
+}
+
+// What a general's special trait means for where he should go.
+export const TRAIT_USE = {
+  cavalry: `Cavalry: his army sees ${RULES.vision.cavalry} regions away instead of ${RULES.vision.army}, as commander or second. Put him with an army on the front line.`,
+  fast: 'Fast: as commander his army moves twice a season. Best leading an army that attacks.',
+  raider: 'Raider: regions his army takes cost the enemy double will. Best leading an army that attacks.',
+  organizer: `Organizer: as commander his army gets back ${RULES.organizerRest} more spirit when it rests. Good for an army that fights often.`,
+  political: `Political: costs ${RULES.generals.politicalIdle} will a season unless he leads an army (a seat as second doesn't count). Give him a quiet army, or accept the cost.`,
+};
+const r = (g, k, s) => genRating(g, k, s);
+// Where each free general fits best, and why: [{ gen, kind: 'command'|'second', army, text, gain }].
+export function generalAdvice(state, side) {
+  const mine = armiesOf(state, side), out = [];
+  for (const g of pool(state, side)) {
+    let best = null;
+    for (const a of mine) {
+      const da = r(g, 'atk', state) - r(a.gen, 'atk', state), dd = r(g, 'def', state) - r(a.gen, 'def', state);
+      const gain = (da + dd) * (1 + a.men / 100);
+      if (!best || gain > best.gain) best = { a, da, dd, gain };
+    }
+    const T = GENERALS[g].trait;
+    if (best && best.da + best.dd >= 2) {
+      const a = best.a;
+      out.push({ gen: g, kind: 'command', army: a.id, gain: best.gain,
+        text: `Best as commander of ${a.name} (${Math.round(a.men)}k): attack ${r(a.gen, 'atk', state)} → ${r(g, 'atk', state)}, defense ${r(a.gen, 'def', state)} → ${r(g, 'def', state)}. ${a.gen ? `${genName(a.gen)} would become free.` : 'It has no commander now.'}` });
+      continue;
+    }
+    const open = mine.filter(a => a.gen && !a.second).sort((x, y) => y.men - x.men)[0];
+    if (open) out.push({ gen: g, kind: 'second', army: open.id, gain: 0,
+      text: `No army needs him as commander. Make him second-in-command of ${open.name}, your biggest army without one: +${Math.round(RULES.second.bonus * 100)}% strength, and he takes over if ${genName(open.gen)} is wounded or killed.` });
+    else out.push({ gen: g, kind: 'wait', army: null, gain: 0, text: 'Every army already has a commander and a second. Keep him in reserve for when a general falls, or raise a new army for him.' });
+  }
+  return out.map(x => ({ ...x, trait: TRAIT_USE[GENERALS[x.gen].trait] || '' }));
 }
 
 // A few suggestions for this season, most urgent first.
@@ -134,6 +170,12 @@ export function seasonPlan(state, side) {
     tips.push({ kind: 'info', text: `Strategy: you hold ${held} of 7 key cities and need Richmond or ${RULES.keysToWin} by ${seasonName(RULES.lastTurn)}.${near.length ? ` Within one step of your land: ${near.join(', ')}.` : ''} Keep Union will above ${RULES.election.need} for the ${seasonName(RULES.election.turn)} election.` });
     if (state.turn >= RULES.election.turn - 4 && state.turn <= RULES.election.turn && U < RULES.election.need + 10)
       tips.push({ kind: 'bad', text: `Election: Union will is ${Math.round(U)} and Lincoln needs ${RULES.election.need} in ${seasonName(RULES.election.turn)}. Avoid risky attacks; a big win or a key city (Atlanta!) helps most.` });
+  }
+  // Free generals.
+  const GA = generalAdvice(state, side);
+  if (GA.length && S.orders > 0) {
+    const top = GA.filter(x => x.kind === 'command').sort((x, y) => y.gain - x.gain)[0];
+    tips.push({ kind: top ? 'good' : 'info', text: `${plural(GA.length, 'general')} without an army.${top ? ` Best move: give ${genName(top.gen)} command of ${state.armies.find(a => a.id === top.army).name}.` : ' Make one a second-in-command of a big army (+' + Math.round(RULES.second.bonus * 100) + '%).'} The Government tab says where each one fits best.` });
   }
   // Orders.
   if (S.orders > 0) {
