@@ -2,7 +2,7 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { between, rand } from './rng.js';
-import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME } from './state.js';
+import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME, stepUp, freeGenerals } from './state.js';
 import { capture } from './capture.js';
 
 const moraleF = m => 0.5 + m / 200;
@@ -28,7 +28,7 @@ function flankBonus(state, attackers, defenders) {
 }
 
 export const isRouted = (state, a) => (a.routed || -1) >= state.turn;
-const routedF = (state, a) => (isRouted(state, a) ? RULES.routed.power : 1);
+const routedF = (state, a) => (isRouted(state, a) ? RULES.routed.power : 1) * (a.second ? 1 + RULES.second.bonus : 1);
 // Strength before luck, so the game (and the computer) can show odds.
 export function attackPower(state, attackers, region, plan = 'frontal', defenders = null) {
   if (!attackers.length) return 0;
@@ -128,7 +128,17 @@ export function fight(state, attackers, region, plan = 'frontal') {
   // Otherwise, in a real battle, any general can be wounded or killed.
   const G = RULES.generals;
   for (const a of [...attackers, ...defenders]) {
-    if (!a.gen || a.garrison) continue;
+    if (a.garrison) continue;
+    if (a.second) {
+      const s2 = a.second, f2 = GENERALS[s2].fate;
+      if (f2 && f2.turn === state.turn) { state.gens[s2].status = 'dead'; report.notes.push(f2.text); a.second = null; }
+      else if (!skirmish) {
+        const r2 = rand(state);
+        if (r2 < G.killed) { state.gens[s2].status = 'dead'; report.notes.push(`${GENERALS[s2].name}, second-in-command, is killed in the fighting. (What-if)`); a.second = null; }
+        else if (r2 < G.killed + G.wound) { state.gens[s2].status = 'wounded'; state.gens[s2].back = state.turn + 1 + G.woundSeasons; report.notes.push(`${GENERALS[s2].name}, second-in-command, is wounded. (What-if)`); a.second = null; }
+      }
+    }
+    if (!a.gen) continue;
     const f = GENERALS[a.gen].fate, name = GENERALS[a.gen].name;
     if (f && f.turn === state.turn) {
       state.gens[a.gen].status = 'dead';
@@ -176,7 +186,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
         report.notes.push(`${d.name} falls back to ${REGIONS[back[0]].name}.`);
       } else {
         report.notes.push(`${d.name} is surrounded and surrenders with ${d.men}k men.`);
-        if (d.gen) state.gens[d.gen].status = 'pool';
+        freeGenerals(state, d);
         addWill(state, foe, -5, 'battles');
         state.armies = state.armies.filter(x => x !== d);
       }
@@ -187,7 +197,9 @@ export function fight(state, attackers, region, plan = 'frontal') {
     for (const a of attackers) a.region = from;
   }
   if (!won && defenders[0] && defenders[0].garrison) state.garrison[region] = Math.max(0, Math.round(defenders[0].men));
+  for (const a of state.armies) if (a.men < 1) freeGenerals(state, a);
   state.armies = state.armies.filter(a => a.men >= 1);
+  for (const a of [...attackers, ...defenders]) { const up = stepUp(state, a); if (up && !a.garrison) report.notes.push(`${GENERALS[up].name} steps up to command ${a.name}.`); }
   state.reports.push(report);
   log(state, `${name}: ${SIDE_NAME[winSide]} victory${decisive ? ' (decisive)' : ''}. Losses: ${SIDE_NAME[side]} ${aLoss}k, ${SIDE_NAME[foe]} ${dLoss}k.`, 'battle');
   return report;

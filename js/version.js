@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.10.1';
+export const VERSION = '0.11.0';
 export const CHANGELOG = [
+  { v: '0.11.0', date: '2026-12-22', text: 'Spare generals can join an army as second-in-command: +5% strength, and they take over if the commander falls. Every free general now says where he fits best and why. 1863 start: Confederate will 63.' },
   { v: '0.10.1', date: '2026-12-22', text: 'Better advice for the South: digging in alone loses, so the tips now say to win battles at good odds and retake cities. The end screen names a fallen capital and lost key cities.' },
   { v: '0.10.0', date: '2026-12-22', text: 'New Plan tab: what to do this season, every way to win or lose and how close you are, a money line for next season, and every action with its price. Warnings before you run out of money, and the end screen says why you won or lost.' },
   { v: '0.9.0', date: '2026-12-21', text: 'A newspaper front page each season with the public mood; four short missions: Vicksburg, Gettysburg, Atlanta and Hold the line; a step-by-step tutorial for new players, on or off from the start screen and Menu.' },

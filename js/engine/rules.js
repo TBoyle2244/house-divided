@@ -38,6 +38,7 @@ export const RULES = {
   occupied: 0.2,             // will lost each season for every home region the enemy holds
   erode: 2,                  // a garrison on conquered land with no friendly army in or next to it loses this much (k) a season
   occupiedIncome: 0.25,      // share of a conquered region's income the new owner gets (and no recruits)
+  second: { bonus: 0.05 },   // a second-in-command adds 5% to his army's strength, and takes over if the commander falls
   generals: { winsToGrow: 3, max: 5, wound: 0.06, killed: 0.02, woundSeasons: 1, politicalIdle: 0.5 },
   vision: { army: 2, cavalry: 3, region: 1 }, // how many regions away you can see enemy armies
   capture: { normal: 0.5, key: 3, capital: 15 },
