@@ -8,7 +8,7 @@ export const RULES = {
   maxMen: 120,               // largest army one general can lead (thousands)
   upkeep: { USA: 0.4, CSA: 0.38 }, // $ millions per 1,000 men each season. Southern soldiers got less, in paper money, and food was impressed from farms
   unpaid: { will: 2, morale: 10 }, // a season the treasury can't cover army pay: will lost, and every army's spirit               // $ millions per 1,000 men each season
-  baseIncome: { USA: 13, CSA: 12 },  // money from the rest of each nation, beyond the map
+  baseIncome: { USA: 17, CSA: 12 },  // money from the rest of each nation, beyond the map
   baseMen: { USA: 6, CSA: 3 },
   regionMen: { USA: 1, CSA: 0.4 }, // share of each home region's men who volunteer each season: the South ran short of men
   rest: 10,                  // spirit regained by an army that does not attack in a season
