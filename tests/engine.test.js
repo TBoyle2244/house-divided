@@ -140,7 +140,7 @@ test('blockade cuts Confederate income', () => {
   const before = income(s, 'CSA');
   s.blockade = 80;
   assert.ok(income(s, 'CSA') < before);
-  assert.equal(upkeep(s, 'USA'), Math.round(armiesOf(s, 'USA').reduce((t, a) => t + a.men, 0) * RULES.upkeep));
+  assert.equal(upkeep(s, 'USA'), Math.round(armiesOf(s, 'USA').reduce((t, a) => t + a.men, 0) * RULES.upkeep.USA));
 });
 
 test('armies cut off from home lose men', () => {

@@ -25,10 +25,10 @@ export function income(state, side) {
   n *= isAI(state, side) ? D.ai : D.player;
   return Math.round(n);
 }
-export const upkeep = (state, side) => Math.round(menOf(state, side) * RULES.upkeep);
+export const upkeep = (state, side) => Math.round(menOf(state, side) * RULES.upkeep[side]);
 export function recruits(state, side) {
   let n = RULES.baseMen[side];
-  for (const id of regionsOf(state, side)) if (REGIONS[id].owner === side) n += REGIONS[id].men;
+  for (const id of regionsOf(state, side)) if (REGIONS[id].owner === side) n += REGIONS[id].men * RULES.regionMen[side];
   if (side === 'USA' && state.flags.emancipation && state.turn >= RULES.emancipation.usctFrom) n += RULES.emancipation.usct;
   if (side === 'USA' && state.flags.draft) n += RULES.draft.perSeason;
   if (side === 'CSA' && state.flags.conscription) n += RULES.conscription.perSeason;

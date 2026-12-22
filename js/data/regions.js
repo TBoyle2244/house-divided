@@ -5,13 +5,13 @@
 // battle: the real battle fought in this area, used to name fights here.
 
 export const REGIONS = {
-  PHL: { name: 'Pennsylvania', owner: 'USA', x: 300, y: 22, income: 30, men: 12, battle: 'Gettysburg' },
-  OHI: { name: 'Ohio', owner: 'USA', x: 180, y: 48, income: 24, men: 12, battle: 'Buffington Island' },
-  CAI: { name: 'Illinois & Cairo', owner: 'USA', x: 110, y: 100, income: 12, men: 6, river: true, battle: 'Belmont' },
+  PHL: { name: 'Pennsylvania', owner: 'USA', guard: true, x: 300, y: 22, income: 30, men: 12, battle: 'Gettysburg' },
+  OHI: { name: 'Ohio', owner: 'USA', guard: true, x: 180, y: 48, income: 24, men: 12, battle: 'Buffington Island' },
+  CAI: { name: 'Illinois & Cairo', owner: 'USA', guard: true, x: 110, y: 100, income: 12, men: 6, river: true, battle: 'Belmont' },
   MO: { name: 'Missouri', owner: 'USA', x: 45, y: 105, income: 6, men: 3, river: true, battle: "Wilson's Creek" },
   KY: { name: 'Kentucky', owner: 'USA', x: 165, y: 130, income: 6, men: 3, battle: 'Perryville' },
   WVA: { name: 'Western Virginia', owner: 'USA', x: 222, y: 92, income: 3, men: 2, battle: 'Rich Mountain' },
-  MD: { name: 'Maryland', owner: 'USA', x: 282, y: 64, income: 6, men: 2, battle: 'Antietam' },
+  MD: { name: 'Maryland', owner: 'USA', guard: true, x: 282, y: 64, income: 6, men: 2, battle: 'Antietam' },
   WAS: { name: 'Washington', owner: 'USA', x: 348, y: 80, income: 10, men: 3, fort: 1.4, capital: 'USA', battle: 'Fort Stevens' },
   PEN: { name: 'Fort Monroe & Peninsula', owner: 'USA', x: 360, y: 236, income: 1, men: 0, fort: 1.3, port: true, battle: 'Seven Pines' },
   SHN: { name: 'Shenandoah Valley', owner: 'CSA', x: 258, y: 128, income: 4, men: 1, battle: 'Cedar Creek' },
@@ -39,7 +39,7 @@ export const EDGES = [
   ['WAS', 'NVA'], ['WAS', 'PEN'], ['NVA', 'SHN'], ['NVA', 'FRE'], ['FRE', 'RIC'], ['SHN', 'RIC'], ['SHN', 'ETN'],
   ['RIC', 'PEN'], ['RIC', 'CAR'], ['ETN', 'CHA'], ['NSH', 'CHA'], ['NSH', 'MEM'], ['NSH', 'COR'], ['MEM', 'COR'],
   ['MEM', 'ARK'], ['ARK', 'VIC'], ['COR', 'VIC'], ['COR', 'MOB'], ['VIC', 'NOL'], ['NOL', 'MOB'], ['MOB', 'ATL'],
-  ['CHA', 'ATL'], ['ATL', 'SAV'], ['ATL', 'CAR'], ['SAV', 'CHS'], ['CHS', 'CAR'], ['SAV', 'CAR'], ['ETN', 'CAR'],
+  ['CHA', 'ATL'], ['ATL', 'SAV'], ['ATL', 'CAR'], ['SAV', 'CHS'], ['CHS', 'CAR'], ['SAV', 'CAR'],
 ];
 
 // Railroads: the main lines of 1861, as links between neighboring regions.

@@ -48,7 +48,7 @@ export function budget(state, side) {
   let warn = null;
   if (next < 0) warn = `Next season you can't pay your soldiers: ${SIDE_NAME[side]} will -${RULES.unpaid.will} and every army's spirit -${RULES.unpaid.morale}. Don't recruit now${side === 'CSA' ? ', and think about blockade runners or printing money' : ''}.`;
   else if (net < 0) warn = `Army pay is more than your income, so the treasury shrinks by ${money(-net)} a season. At this rate it runs out in ${plural(Math.max(1, Math.floor(next / -net) + 1), 'season')}.`;
-  return { money: S.money, income: inc, pay, net, next, warn, perRecruit: Math.round(RULES.recruit.men * RULES.upkeep) };
+  return { money: S.money, income: inc, pay, net, next, warn, perRecruit: Math.round(RULES.recruit.men * RULES.upkeep[side]) };
 }
 const money = n => `$${Math.round(n)}M`;
 
@@ -74,11 +74,11 @@ export function actionList(state, side) {
   out.push({ name: `Add ${RULES.recruit.men}k men to an army`, cost: RULES.recruit.cost, order: false,
     ok: S.money >= RULES.recruit.cost && S.manpower >= RULES.recruit.men && canRecruit,
     why: S.money < RULES.recruit.cost ? 'not enough money' : S.manpower < RULES.recruit.men ? 'not enough recruits' : !canRecruit ? 'no army can take more' : '',
-    note: `also +${money(RULES.recruit.men * RULES.upkeep)} army pay every season after` });
+    note: `also +${money(RULES.recruit.men * RULES.upkeep[side])} army pay every season after` });
   out.push({ name: `Raise a new ${RULES.raise.men}k army`, cost: RULES.raise.cost, order: true,
     ok: S.orders > 0 && S.money >= RULES.raise.cost && S.manpower >= RULES.raise.men && pool(state, side).length > 0 && mine.length < RULES.maxArmies,
     why: S.orders < 1 ? 'no orders left' : S.money < RULES.raise.cost ? 'not enough money' : S.manpower < RULES.raise.men ? 'not enough recruits' : !pool(state, side).length ? 'no free general' : mine.length >= RULES.maxArmies ? `already ${RULES.maxArmies} armies` : '',
-    note: `also +${money(RULES.raise.men * RULES.upkeep)} army pay every season after` });
+    note: `also +${money(RULES.raise.men * RULES.upkeep[side])} army pay every season after` });
   out.push({ name: 'Second-in-command for an army', cost: 0, order: true, ok: S.orders > 0 && pool(state, side).length > 0 && mine.some(a => a.gen),
     why: S.orders < 1 ? 'no orders left' : !pool(state, side).length ? 'no free general' : '' });
   out.push({ name: 'Change an army\'s general', cost: 0, order: true, ok: S.orders > 0 && pool(state, side).length > 0,
@@ -187,6 +187,7 @@ export function seasonPlan(state, side) {
   return tips;
 }
 
+const WEST = ['NSH', 'CHA', 'ATL', 'VIC', 'NOL'];
 const THE = { USA: 'the Union', CSA: 'the Confederacy' };
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const WHY = {
@@ -228,10 +229,19 @@ export function warSummary(state) {
     lines.push(`${REGIONS[capital].name} fell${t !== undefined ? ` in ${seasonName(t)}` : ''}: losing the capital alone cost at least ${RULES.capture.capital} will.`);
   }
   const others = lostKeys.filter(k => k !== capital);
-  if (others.length) lines.push(`Key cities lost: ${others.map(k => REGIONS[k].name).join(', ')} (at least ${RULES.capture.key} will each).`);
+  const fell = k => { const t = state.taken && state.taken[winner] && state.taken[winner][k]; return t !== undefined ? ` (${seasonName(t)})` : ''; };
+  if (others.length) lines.push(`Key cities lost and still held by the enemy at the end: ${others.map(k => REGIONS[k].name + fell(k)).join(', ')}. Each cost at least ${RULES.capture.key} will.`);
+  const back = KEYS.filter(k => REGIONS[k].owner === loser && state.owner[k] === loser && state.taken && state.taken[winner] && state.taken[winner][k] !== undefined);
+  if (back.length) lines.push(`Lost, then taken back: ${back.map(k => REGIONS[k].name + fell(k)).join(', ')}. Losing them cost will; retaking them won back half.`);
   const unpaid = state.stats.unpaid ? state.stats.unpaid[me] : 0;
   if (unpaid) lines.push(`Your soldiers went unpaid ${plural(unpaid, 'season')}: each one cost ${RULES.unpaid.will} will and ${RULES.unpaid.morale} spirit in every army.`);
   const top = !won && L.length ? L[0].why : null;
-  const lesson = top && FIX[top] ? FIX[top] : null;
+  let lesson = top && FIX[top] ? FIX[top] : null;
+  if (top === 'cities' && loser === 'CSA') {
+    const hit = [...new Set([...lostKeys, ...back])];
+    const west = hit.filter(k => WEST.includes(k)), east = hit.filter(k => !WEST.includes(k));
+    if (west.length > east.length) lesson = `This war was lost in the West (${west.map(k => REGIONS[k].name).join(', ')}). Keep a strong army at Chattanooga and Nashville, move armies by rail to whichever western city is threatened, and don't leave Memphis and Arkansas empty.`;
+    else if (east.length) lesson = `This war was lost in the East (${east.map(k => REGIONS[k].name).join(', ')}). Keep your best army dug in in front of Richmond, and guard the coast.`;
+  }
   return { won, lines, lesson };
 }
