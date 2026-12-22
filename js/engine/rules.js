@@ -6,7 +6,8 @@ export const RULES = {
   raise: { men: 15, cost: 35 },
   maxArmies: 7,
   maxMen: 120,               // largest army one general can lead (thousands)
-  upkeep: 0.4,               // $ millions per 1,000 men each season
+  upkeep: 0.4,
+  unpaid: { will: 2, morale: 10 }, // a season the treasury can't cover army pay: will lost, and every army's spirit               // $ millions per 1,000 men each season
   baseIncome: { USA: 13, CSA: 12 },  // money from the rest of each nation, beyond the map
   baseMen: { USA: 6, CSA: 3 },
   rest: 10,                  // spirit regained by an army that does not attack in a season

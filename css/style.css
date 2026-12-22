@@ -70,7 +70,7 @@ svg.map { width: 100%; height: auto; display: block; touch-action: manipulation;
 /* Tabs */
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; justify-content: center; background: var(--ink); padding-bottom: var(--safe-b); }
 .tabs .in { display: flex; width: 100%; max-width: 520px; }
-.tabs button { flex: 1; background: none; border: 0; color: #cdbf9f; border-radius: 0; padding: 10px 2px 12px; font: 13px 'Oswald', sans-serif; }
+.tabs button { flex: 1 1 auto; min-width: 0; background: none; border: 0; color: #cdbf9f; border-radius: 0; padding: 10px 2px 12px; font: 13px 'Oswald', sans-serif; }
 .tabs button.on { color: #fff; box-shadow: inset 0 3px 0 var(--gold); }
 .tabs button.end { color: var(--ink); background: var(--gold); font-weight: 600; }
 
@@ -181,3 +181,19 @@ details.faq { border-bottom: 1px solid var(--line); padding: 8px 0; } details.fa
 .coach { background: #23406f; color: #fff; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
 .coach .muted { color: #c9d3e6; } .coach button.small:not(.primary) { background: transparent; color: #fff; border-color: #c9d3e6; }
 .coach button.primary { background: #f0d48a; color: #2b2118; }
+
+/* Plan tab */
+.pos { color: var(--green); } .neg { color: var(--red); } .low { color: #b06a12; }
+.top .stats .pos { color: #9fd18f; } .top .stats .neg { color: #ff9a8a; } .top .stats .low { color: #f0c070; }
+.goal { background: var(--paper2); border-radius: 8px; padding: 8px 10px; margin: 6px 0; border-left: 5px solid var(--green); }
+.goal.lose { border-left-color: var(--red); }
+.goal .bar { height: 8px; background: #d8ccb2; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+.goal .fill { height: 100%; background: var(--green); } .goal.lose .fill { background: var(--red); }
+.tip { border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--paper2); border-left: 5px solid var(--gold); }
+.tip.bad { border-left-color: var(--red); background: #f4e0d8; } .tip.good { border-left-color: var(--green); background: #e3ecd8; } .tip.warn { border-left-color: #b06a12; }
+.card.money .row { margin: 2px 0; } .card.money .total { border-top: 1px solid #b9a988; padding-top: 4px; margin-top: 4px; }
+table.acts { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0 16px; }
+table.acts th, table.acts td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #cdbf9f; vertical-align: top; }
+table.acts tr.no td:first-child { color: #7d6f5a; }
+.warnline { background: #f4e0d8; border-left: 5px solid var(--red); }
+.card.why { border-left: 5px solid var(--gold); } .card.why h3 { margin-top: 0; }

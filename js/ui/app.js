@@ -14,6 +14,7 @@ import { guideHTML } from './guide.js';
 import { VERSION } from '../version.js';
 import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
+import { goals, budget, willDrift, actionList, seasonPlan, warSummary } from '../engine/advice.js';
 
 const KEY = 'house-divided-save';
 const $ = sel => document.querySelector(sel);
@@ -151,7 +152,7 @@ function meter(label, val, color) {
   return `<div class="meter"><span>${label}</span><div class="bar"><div class="fill" style="width:${Math.max(0, Math.min(100, val))}%;background:${color}"></div></div><span>${Math.round(val)}</span></div>`;
 }
 function topBar() {
-  const me = game.side, S = game.sides[me];
+  const me = game.side, S = game.sides[me], B = budget(game, me);
   return `<div class="top">
     <div class="row"><span class="season grow">${seasonName(game.turn)}</span><span class="side ${me}">${SIDE_NAME[me]}</span>
       <button class="qbtn" data-act="guide-open" data-sec="meters" aria-label="Help">?</button><button class="menu-btn" data-act="menu">Menu</button></div>
@@ -161,8 +162,8 @@ function topBar() {
       ${meter('Blockade', game.blockade, '#c9a24a')}
       ${meter('Europe', game.recognized ? 100 : game.recognition, '#b85c4a')}
     </div>
-    <div class="stats"><span>Treasury <b>${money(S.money)}</b></span><span>Recruits <b>${Math.round(S.manpower)}k</b></span><span>Orders <b>${S.orders}/${RULES.orders}</b></span>
-      <span>Keys held <b>${keysHeld(game, 'USA').length}/7</b> Union</span></div>
+    <div class="stats"><span data-act="tab" data-tab="plan">Treasury <b>${money(S.money)}</b> <b class="${B.next < 0 ? 'neg' : B.net < 0 ? 'low' : 'pos'}">${B.net >= 0 ? '+' : '−'}${money(Math.abs(B.net))}</b></span><span>Recruits <b>${Math.round(S.manpower)}k</b></span><span>Orders <b>${S.orders}/${RULES.orders}</b></span>
+      <span>Union keys <b>${keysHeld(game, 'USA').length}/7</b></span></div>
   </div>`;
 }
 
@@ -191,7 +192,9 @@ function orderStrip() {
   }
   const m = game.mission && MISSIONS[game.mission];
   const goal = m ? `<div class="mission-goal"><b>Mission:</b> ${esc(m.goal)} <span class="muted">${m.end - game.turn + 1} season${m.end - game.turn ? 's' : ''} left, including this one.</span></div>` : '';
-  return `${goal}<div class="orders"><div class="grow">${text}</div>${next}</div>`;
+  const B = budget(game, game.side);
+  const cash = B.next < 0 ? `<div class="mission-goal warnline" data-act="tab" data-tab="plan"><b>Money:</b> next season you can't pay your soldiers (${money(B.money + B.income)} coming, ${money(B.pay)} owed). Don't recruit. <u>See the Plan tab.</u></div>` : '';
+  return `${goal}${cash}<div class="orders"><div class="grow">${text}</div>${next}</div>`;
 }
 function targetsFor(army) {
   const t = {};
@@ -281,6 +284,45 @@ function recruitBtn(a) {
   const ok = S.money >= RULES.recruit.cost && S.manpower >= RULES.recruit.men && a.men + RULES.recruit.men <= RULES.maxMen && isSupplied(game, a.side, a.region);
   return `<button class="small" data-act="recruit" data-id="${a.id}" ${ok ? '' : 'disabled'}>+${RULES.recruit.men}k (${money(RULES.recruit.cost)})</button>`;
 }
+
+// ---------- Plan tab: how to win, money, what you can do, what to do ----------
+function planTab() {
+  const me = game.side, foe = enemyOf(me), S = game.sides[me];
+  const G = goals(game, me), B = budget(game, me), D = willDrift(game, me), L = actionList(game, me), T = seasonPlan(game, me);
+  const goal = g => `<div class="goal ${g.win ? 'win' : 'lose'}"><div class="row"><b class="grow">${esc(g.title)}</b><span class="muted">${g.pct}%</span></div>
+    <div class="bar"><div class="fill" style="width:${g.pct}%"></div></div><div class="muted">${esc(g.now)}</div></div>`;
+  const tip = t => `<div class="tip ${t.kind}">${esc(t.text)}</div>`;
+  const row = x => `<tr class="${x.ok ? '' : 'no'}"><td>${esc(x.name)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ''}</td><td>${x.cost ? money(x.cost) : 'free'}</td><td>${x.order ? '1' : '0'}</td><td>${x.ok ? '<b class="pos">Yes</b>' : `<span class="neg">No</span><div class="muted">${esc(x.why)}</div>`}</td></tr>`;
+  return `<div class="pad">
+    <div class="row"><h2 class="grow">Your plan for ${seasonName(game.turn)}</h2><button class="qbtn" data-act="guide-open" data-sec="goal">?</button></div>
+    <h3>What to do this season</h3>
+    ${T.map(tip).join('')}
+    <h3>How you win</h3>
+    <p class="muted">Any one of these ends the war in your favor. The % is how close it is.</p>
+    ${G.filter(g => g.win).map(goal).join('')}
+    <h3>How you lose</h3>
+    <p class="muted">If the ${SIDE_NAME[foe]} gets any of these first, you lose.</p>
+    ${G.filter(g => !g.win).map(goal).join('')}
+    <h3>Money</h3>
+    <div class="card money">
+      <div class="row"><span class="grow">In the treasury now</span><b>${money(B.money)}</b></div>
+      <div class="row"><span class="grow">Coming in next season</span><b class="pos">+${money(B.income)}</b></div>
+      <div class="row"><span class="grow">Army pay (${menOf(game, me)}k men × $${RULES.upkeep}M per 1,000)</span><b class="neg">−${money(B.pay)}</b></div>
+      <div class="row total"><span class="grow">Next season you'll have</span><b class="${B.next < 0 ? 'neg' : ''}">${money(B.next)}</b></div>
+      ${B.warn ? `<div class="tip bad">${esc(B.warn)}</div>` : `<div class="muted">You earn ${money(B.net)} a season more than you pay. Every ${RULES.recruit.men}k men you add costs ${money(B.perRecruit)} more a season.</div>`}
+      ${me === 'CSA' ? `<div class="muted">The blockade (${Math.round(game.blockade)}) cuts your port and cotton income, so expect it to shrink as the war goes on.</div>` : ''}
+    </div>
+    <h3>Will</h3>
+    <div class="card"><div>Your will is <b>${Math.round(S.will)}</b>. At 0 you lose.</div>
+      <div class="muted">${D.total ? `With no battles at all it falls about ${D.total} a season: ${D.parts.map(p => `${p[1]} ${p[0]}`).join(', ')}.` : 'It isn\'t falling on its own yet.'} Winning battles and taking cities raises it; losing them costs more than winning gains.</div></div>
+    <h3>What you can still do</h3>
+    <div class="card"><div><b>Army moves:</b> ${L.ready} of your ${L.armies} armies can still move (${plural(L.moves, 'move')} left). Moving and attacking are free. Each army moves once a season; fast generals twice.</div>
+      <div><b>Government orders:</b> ${L.orders} of ${RULES.orders} left. Unused orders don't carry over.</div>
+      <div><b>Recruits:</b> ${Math.round(S.manpower)}k men waiting (+${recruits(game, me)}k a season).</div></div>
+    <table class="acts"><tr><th>Action</th><th>Cost</th><th>Orders</th><th>Now?</th></tr>${L.list.map(row).join('')}</table>
+  </div>`;
+}
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 // ---------- Government tab ----------
 function govTab() {
@@ -416,12 +458,17 @@ function scoreHTML() {
     ${sc.rows.map(r => `<tr class="${r.even ? 'even' : r.good === true ? 'good' : r.good === false ? 'bad' : ''}"><td>${r.name}</td><td>${r.you}</td><td>${r.real}</td></tr>`).join('')}</table>
     ${sc.lines.map(l => `<p>${l}</p>`).join('')}`;
 }
+function whyHTML() {
+  const w = warSummary(game); if (!w) return '';
+  return `<div class="card why"><h3>${w.won ? 'How you won' : 'Why you lost'}</h3>${w.lines.map(l => `<p>${esc(l)}</p>`).join('')}${w.lesson ? `<p><b>Next time:</b> ${esc(w.lesson)}</p>` : ''}</div>`;
+}
 function showGameOver() {
   const o = game.over, won = o.winner === game.side;
   const { now, fresh } = recordAchievements();
   const earned = ACHIEVEMENTS.filter(a => now.includes(a.id));
   modal(`<h2>${won ? 'Victory' : 'Defeat'}: ${SIDE_NAME[o.winner]} wins</h2><p>${esc(o.why)}</p>
     <p class="muted">${seasonName(o.turn)}. Union will ${Math.round(game.sides.USA.will)}, Confederate will ${Math.round(game.sides.CSA.will)}. Union held ${keysHeld(game, 'USA').length} of 7 key objectives.</p>
+    ${whyHTML()}
     ${scoreHTML()}
     <h3>Achievements this war</h3>
     ${earned.length ? earned.map(a => `<div class="ach got ${fresh.includes(a.id) ? 'new' : ''}"><span class="medal">★</span><div><b>${a.name}</b>${fresh.includes(a.id) ? ' <span class="tag">New</span>' : ''}<div class="muted">${a.text}</div></div></div>`).join('') : '<p class="muted">None this time.</p>'}
@@ -457,6 +504,7 @@ function doAct(fn) {
 function afterAction(res) {
   if (!res.ok) { toast(res.error); return; }
   if (res.msg) toast(res.msg);
+  else if (!game.over && budget(game, game.side).next < 0) toast('Careful: next season you can\'t pay your soldiers. See the Plan tab.');
   checkVictory(game);
   save();
   render();
@@ -481,6 +529,12 @@ function endSeason() {
   if (pendingEvent(game)) return showEventChoice();
   const left = armiesOf(game, game.side).filter(a => a.moves > 0).length;
   const go = () => { closeModal(); endTurn(game); ui.armyId = null; ui.region = null; ui.undo = []; ui.showEnemy = true; ui.replay = false; save(); render(); showSeasonReport(); };
+  const B = budget(game, game.side);
+  if (B.next < 0 && !ui.confirmEnd) {
+    modal(`<h2>You can't pay your soldiers</h2><p>Next season you'll have ${money(B.money + B.income)} and owe ${money(B.pay)} in army pay. Unpaid, your will drops ${RULES.unpaid.will} and every army's spirit drops ${RULES.unpaid.morale}.</p><p class="muted">${game.side === 'CSA' ? 'Blockade runners or printing money (Government tab) can cover it. ' : ''}It happens again every season until income catches up, so stop recruiting.</p>
+      <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season anyway</button></div>`);
+    return;
+  }
   if (left && !ui.confirmEnd) {
     modal(`<h2>End ${seasonName(game.turn)}?</h2><p>${left} of your armies haven't moved. Armies that stay put dig in (+${Math.round((RULES.dugIn - 1) * 100)}% defense) and rest.</p>
       <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season</button></div>`);
@@ -556,8 +610,8 @@ export function render() {
   const app = $('#app');
   if (ui.tab === 'guide') { app.innerHTML = guideHTML(); window.scrollTo(0, 0); return; }
   if (!game) { app.innerHTML = startScreen(); return; }
-  const tabs = [['map', 'Map'], ['armies', 'Armies'], ['gov', 'Government'], ['log', 'Diary']];
-  const body = { map: mapTab, armies: armiesTab, gov: govTab, log: logTab }[ui.tab] || mapTab;
+  const tabs = [['plan', 'Plan'], ['map', 'Map'], ['armies', 'Armies'], ['gov', 'Government'], ['log', 'Diary']];
+  const body = { plan: planTab, map: mapTab, armies: armiesTab, gov: govTab, log: logTab }[ui.tab] || mapTab;
   tutAdvance();
   app.innerHTML = `${topBar()}${coachHTML()}${body()}
     <nav class="tabs"><div class="in">${tabs.map(([k, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}

@@ -14,13 +14,22 @@ export const GUIDE = [
     I('2. Tap a gold ring', 'Gold rings show where that army can go. A ring with a % is an enemy it can attack: the % is your chance to win. Pick a battle plan and the battle is fought at once.'),
     I('3. One move per army', 'Each army moves once a season, then shows "done" until next season. You don\'t have to move them all: an army that stays put digs in and rests.'),
     I('4. Use your new troops', `New men join your recruit pool every season (top bar: Recruits). Put them to work on the Armies tab (+${RULES.recruit.men}k to an army) or raise a new army on the Government tab.`),
+    I('Lost? Open the Plan tab', 'The Plan tab (first tab at the bottom) says what to do this season, every way to win or lose and how close each is, your money for next season, and what each action costs.'),
     I('5. End season', 'Tap End season. The enemy moves, real events happen, and a report shows what changed. Then it\'s your turn again.'),
-    I('Playing the South', `It is the harder side: the North earns more money and gets about twice as many new recruits every season. Don't attack much. Dig in (+${pct(RULES.dugIn)} on defense for an army that stays put), let the North come to you, and attack only when your odds are good. You win by outlasting the North, not by conquering it. Between battles, use Blockade runners for money and Cavalry raids to wear down Northern will.`, 'Keeps your armies alive.', 'Too much waiting lets the blockade squeeze you.'),
+    I('Playing the South', `It is the harder side: the North earns more money and gets about twice as many new recruits every season. Don't attack much. Dig in (+${pct(RULES.dugIn)} on defense for an army that stays put), let the North come to you, and attack only when your odds are good. Digging in alone is not enough: each season, check the Plan tab for danger next to your key cities and move an army there before the enemy arrives. Watch your money too: the blockade shrinks Southern income every year, so don't recruit more men than you can pay. You win by outlasting the North, not by conquering it. Between battles, use Blockade runners for money and Cavalry raids to wear down Northern will.`, 'Keeps your armies alive.', 'Too much waiting lets the blockade squeeze you.'),
   ]),
   S('goal', 'The goal', 'You lead the Union or the Confederacy from Fort Sumter (April 1861), or a later start, to spring 1865, one season per turn.', [
     I('Union wins', `Break the Confederacy's will to fight (it reaches 0), or by the end of spring 1865 hold Richmond or at least ${RULES.keysToWin} of the 7 key objectives.`),
     I('Confederacy wins', `Break the Union's will (it reaches 0), or keep Northern will under ${RULES.election.need} at the November 1864 election so Lincoln loses to a peace candidate, or still be standing in spring 1865 with the Union short of its objectives.`),
     I('Key objectives', 'The seven are Richmond, Nashville, Chattanooga, Atlanta, Vicksburg, New Orleans and Charleston. They have a dashed gold ring on the map. Capitals (Washington and Richmond) also have a star.'),
+  ]),
+  S('plan', 'The Plan tab', 'The first tab at the bottom. Open it at the start of every season.', [
+    I('What to do this season', 'A few suggestions for right now, most urgent first: money trouble, enemy armies next to your key cities, attacks with good odds, your side\'s strategy, and orders you haven\'t used.', 'Tells you where to look first.', 'Only suggestions: the computer doesn\'t know your plan.'),
+    I('How you win, how you lose', 'Every way the war can end, for your side and the enemy\'s, with a bar showing how close it is right now. Any one of them ends the war.'),
+    I('Money line', `What is in the treasury, what comes in next season, what your armies cost (${RULES.upkeep} million dollars for every 1,000 men), and what you'll have left. The top bar shows the same change next to Treasury: green if you earn more than you pay, orange if you're shrinking, red if you can't pay next season.`, 'Warns you before you go broke.', ''),
+    I('Will', 'How much your will falls each season with no battles at all (war weariness, occupied home regions, idle political generals). Only wins and taken cities raise it.'),
+    I('What you can still do', 'How many armies can still move, how many orders are left, and every action with its price, whether it uses an order, and whether you can do it now (and if not, why).'),
+    I('Why you won or lost', 'At the end of the war a box says why: which will ran out or which deadline was missed, where the loser\'s will went (battles, cities, unpaid soldiers, weariness), and a tip for next time.'),
   ]),
   S('season', 'How a season works', 'Each turn is one season: spring, summer, fall and winter.', [
     I('Your turn', 'Move your armies on the Map tab, recruit and give orders on the Government tab, then tap End season.', 'Order does not matter: you can recruit before or after moving.'),
@@ -61,7 +70,7 @@ export const GUIDE = [
   ]),
   S('gov', 'Government: money, men and orders', 'The Government tab is your capital.', [
     I('Income', `Each region you hold pays money every season, and the rest of your nation adds $${RULES.baseIncome.USA} million (Union) or $${RULES.baseIncome.CSA} million (Confederacy). The blockade cuts Confederate port and cotton income.`),
-    I('Army pay', `Every 1,000 men cost $${RULES.upkeep} million a season. If you can't pay, men desert: every army loses 10 spirit and your will drops 2.`, '', 'Huge armies can bankrupt you.'),
+    I('Army pay', `Every 1,000 men cost $${RULES.upkeep} million a season, so each +${RULES.recruit.men}k you recruit costs $${RULES.recruit.cost} million now and $${Math.round(RULES.recruit.men * RULES.upkeep)} million more every season after. If you can't pay, men desert: every army loses ${RULES.unpaid.morale} spirit and your will drops ${RULES.unpaid.will}, and it happens again every season until income catches up. The Plan tab and End season warn you first.`, '', 'Huge armies can bankrupt you.'),
     I('Recruit pool', 'Regions also give recruits every season. Recruiting and new armies use them up.'),
     I('Orders', `You get ${RULES.orders} government orders a season. Raising an army, changing a general and enacting a policy each use one. Recruiting does not.`),
     I('Raising an army', `${RULES.raise.men}k men for $${RULES.raise.cost} million and 1 order, led by a general who has no army. Up to ${RULES.maxArmies} armies.`),
@@ -106,6 +115,10 @@ export const GUIDE = [
 ];
 
 export const FAQ = [
+  ['What are the keys to victory?', `The Union wins if Southern will reaches 0, or if it holds Richmond or ${RULES.keysToWin} of the 7 key cities in spring 1865. The Confederacy wins if Northern will reaches 0, or Northern will is under ${RULES.election.need} at the fall 1864 election, or the Union is still short of Richmond and ${RULES.keysToWin} key cities in spring 1865. The Plan tab shows how close each one is right now.`],
+  ['How many moves do I get each season?', `Every army moves once (Stonewall Jackson's twice), and moving or attacking costs nothing. On top of that you get ${RULES.orders} government orders: raising an army, changing a general, a railroad trip and each policy use one. Recruiting uses no order, only money. The Plan tab lists every action, its price, and whether you can afford it.`],
+  ['How much money will I get?', 'Open the Plan tab: the money line shows your treasury, next season\'s income, your army pay and what you\'ll have left. The number next to Treasury in the top bar is that change: green is good, red means you can\'t pay next season.'],
+  ['Why did my treasury hit $0?', `Army pay grows with every man you recruit, while Southern income shrinks as the blockade tightens and cities fall. When pay is more than you have, soldiers go unpaid: will -${RULES.unpaid.will} and spirit -${RULES.unpaid.morale} in every army, every season. Stop recruiting, and as the South try Blockade runners.`],
   ['Why can only some of my armies move?', 'Every army gets one move a season (Stonewall Jackson\'s gets two). Once it has moved it shows "done" until next season. The strip above the map tells you how many can still move, and Next ready army finds them. In spring and summer 1861 Confederate armies may not enter Kentucky, so it gets no ring.'],
   ['Do I have to move every army?', 'No. An army that stays put digs in (stronger on defense) and rests (spirit comes back). Waiting is often the right call.'],
   ['Where do new troops come from? Are new armies created?', `Every season new men join your recruit pool, from the regions you hold (top bar: Recruits). They aren't on the map until you spend them: +${RULES.recruit.men}k to an existing army ($${RULES.recruit.cost} million, on the Armies or Government tab), or raise a whole new army of ${RULES.raise.men}k on the Government tab ($${RULES.raise.cost} million and 1 order, led by a free general). The computer raises armies the same way.`],
@@ -124,7 +137,7 @@ export const FAQ = [
   ['Is my game saved?', 'Yes, after every move, on this phone\'s browser. Continue it from the start screen.'],
 ];
 
-export const UPDATED = '2026-12-21';
+export const UPDATED = '2026-12-22';
 export const WHATS_NEW = CHANGELOG.map(c => `${c.v}: ${c.text}`);
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
