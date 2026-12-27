@@ -155,19 +155,19 @@ export const POLICIES = {
     avail: s => s.lastWin.USA >= s.turn - 1,
     run: s => {
       s.flags.emancipation = s.turn;
-      addWill(s, 'USA', RULES.emancipation.will);
+      addWill(s, 'USA', RULES.emancipation.will, 'policies');
       s.recognition = clamp(s.recognition + RULES.emancipation.recognition, 0, RULES.emancipation.cap);
     } },
   draft: { side: 'USA', name: 'Enrollment Act (draft)', cost: 0, from: RULES.draft.from,
     what: `The first national draft. ${RULES.draft.men}k recruits now and ${RULES.draft.perSeason}k more each season. The backlash comes in July 1863: the New York draft riots cost Union will.`,
-    run: s => { s.flags.draft = true; s.sides.USA.manpower += RULES.draft.men; addWill(s, 'USA', RULES.draft.will); } },
+    run: s => { s.flags.draft = true; s.sides.USA.manpower += RULES.draft.men; addWill(s, 'USA', RULES.draft.will, 'policies'); } },
   envoys: { side: 'CSA', name: 'Send envoys to Europe', cost: RULES.envoys.cost, repeat: true,
     what: `Lobby Britain and France. Recognition +${RULES.envoys.gain}. At 100 they recognize the Confederacy: +$${RULES.recognized.money} million, blockade ${RULES.recognized.blockade}, will +${RULES.recognized.will}.`,
     avail: s => !s.recognized && s.recognition < (s.flags.emancipation ? RULES.emancipation.cap : 100),
     run: s => { s.recognition = clamp(s.recognition + RULES.envoys.gain, 0, s.flags.emancipation ? RULES.emancipation.cap : 100); } },
   conscription: { side: 'CSA', name: 'Conscription Act', cost: 0, from: RULES.conscription.from,
     what: `America's first draft (April 1862). ${RULES.conscription.men}k recruits now and ${RULES.conscription.perSeason}k more each season. Will ${RULES.conscription.will}: "a rich man's war and a poor man's fight."`,
-    run: s => { s.flags.conscription = true; s.sides.CSA.manpower += RULES.conscription.men; addWill(s, 'CSA', RULES.conscription.will); } },
+    run: s => { s.flags.conscription = true; s.sides.CSA.manpower += RULES.conscription.men; addWill(s, 'CSA', RULES.conscription.will, 'policies'); } },
   runners: { side: 'CSA', name: 'Blockade runners', cost: RULES.runners.cost, repeat: true,
     what: `Fast steamers slip past Union warships to Bermuda and Nassau with cotton and come back with rifles. Pays back $${RULES.runners.base} million times the share of ships that get through: the tighter the blockade, the less you get.`,
     run: s => { const n = runnersPay(s); s.sides.CSA.money += n; return `Blockade runners bring back $${n} million.`; } },
@@ -176,7 +176,7 @@ export const POLICIES = {
     avail: s => raidTargets(s).length > 0 },
   printMoney: { side: 'CSA', name: 'Print money', cost: 0, repeat: true,
     what: `+$${RULES.printMoney.money} million now, but prices soar: will ${RULES.printMoney.will}.`,
-    run: s => { s.sides.CSA.money += RULES.printMoney.money; addWill(s, 'CSA', RULES.printMoney.will); } },
+    run: s => { s.sides.CSA.money += RULES.printMoney.money; addWill(s, 'CSA', RULES.printMoney.will, 'printing'); } },
 };
 
 export function policyStatus(state, side, id) {

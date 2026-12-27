@@ -197,3 +197,4 @@ table.acts th, table.acts td { text-align: left; padding: 6px 4px; border-bottom
 table.acts tr.no td:first-child { color: #7d6f5a; }
 .warnline { background: #f4e0d8; border-left: 5px solid var(--red); }
 .card.why { border-left: 5px solid var(--gold); } .card.why h3 { margin-top: 0; }
+.lessons { margin: 4px 0 8px 18px; padding: 0; } .lessons li { margin: 4px 0; }

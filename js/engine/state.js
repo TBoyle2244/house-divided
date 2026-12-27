@@ -29,7 +29,7 @@ export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now()
     flags: {}, lastWin: { USA: -9, CSA: -9 },
     log: [], reports: [], pending: [], over: null, history: [], moves: [], enemyMoves: [],
     later: [], mission: mission && MISSIONS[mission] ? mission : null, lastSeason: null, willAtStart: null, start: 1861, startHeld: [], taken: { USA: {}, CSA: {} },
-    stats: { battles: { USA: 0, CSA: 0 }, won: { USA: 0, CSA: 0 }, lost: { USA: 0, CSA: 0 }, maxBlockade: S.blockade, willLost: { USA: {}, CSA: {} }, unpaid: { USA: 0, CSA: 0 } },
+    stats: { battles: { USA: 0, CSA: 0 }, won: { USA: 0, CSA: 0 }, lost: { USA: 0, CSA: 0 }, maxBlockade: S.blockade, willLost: { USA: {}, CSA: {} }, unpaid: { USA: 0, CSA: 0 }, falls: { USA: { empty: 0, fought: 0, keys: [] }, CSA: { empty: 0, fought: 0, keys: [] } } },
   };
   for (const id of Object.keys(REGIONS)) { state.owner[id] = REGIONS[id].owner; state.garrison[id] = baseGarrison(id); }
   for (const [id, g] of Object.entries(GENERALS)) state.gens[id] = newGen(g);

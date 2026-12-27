@@ -10,6 +10,13 @@ export function capture(state, region, side, armies = [], report = null) {
   state.owner[region] = side;
   state.garrison[region] = 0;
   if (state.taken && state.taken[side][region] === undefined) state.taken[side][region] = state.turn; // for the scorecard
+  // For the end screen: did an army defend it, or only the local garrison?
+  if (state.stats) {
+    const F = ((state.stats.falls ||= { USA: { empty: 0, fought: 0, keys: [] }, CSA: { empty: 0, fought: 0, keys: [] } })[prev]);
+    const empty = !report || report.skirmish;
+    if (empty) F.empty++; else F.fought++;
+    if (empty && (REGIONS[region].key || REGIONS[region].capital) && !F.keys.includes(region)) F.keys.push(region);
+  }
   // Holding enemy ground takes men: the army leaves some behind as the new garrison.
   if (armies.length && REGIONS[region].owner !== side) {
     const want = REGIONS[region].key || REGIONS[region].capital ? RULES.occupy.key : RULES.occupy.normal;

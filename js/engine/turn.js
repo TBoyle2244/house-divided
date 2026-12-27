@@ -35,8 +35,8 @@ export function recruits(state, side) {
   return n;
 }
 
-export function applyEffects(state, fx = {}) {
-  for (const [side, n] of Object.entries(fx.will || {})) addWill(state, side, n);
+export function applyEffects(state, fx = {}, why = 'events') {
+  for (const [side, n] of Object.entries(fx.will || {})) addWill(state, side, n, why);
   for (const [side, n] of Object.entries(fx.money || {})) state.sides[side].money = Math.max(0, state.sides[side].money + n);
   for (const [side, n] of Object.entries(fx.men || {})) state.sides[side].manpower = Math.max(0, state.sides[side].manpower + n);
   if (fx.blockade) state.blockade = clamp(state.blockade + fx.blockade, 0, 95);
@@ -82,7 +82,7 @@ export function beginTurn(state) {
   }
   // Consequences of earlier decisions come due.
   for (const l of (state.later || []).filter(l => l.turn === state.turn)) {
-    applyEffects(state, l.effects);
+    applyEffects(state, l.effects, 'decisions');
     state.news.push({ title: `Consequence: ${l.title}`, text: l.text });
   }
   state.later = (state.later || []).filter(l => l.turn > state.turn);
@@ -91,7 +91,7 @@ export function beginTurn(state) {
 
 // An option's effects, plus its real action if it has one (see act in data/events.js).
 export function applyOption(state, o) {
-  applyEffects(state, o.effects);
+  applyEffects(state, o.effects, 'decisions');
   if (o.later && o.later.turn > state.turn) (state.later = state.later || []).push(o.later);
   if (!o.act) return;
   const [kind, a, b, c] = o.act.split(':');
