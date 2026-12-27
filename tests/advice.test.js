@@ -114,3 +114,27 @@ test('history: no road from East Tennessee to the Carolinas, strong Northern hom
   assert.ok(Math.abs(recruits(g, 'CSA') - (RULES.baseMen.CSA + home * RULES.regionMen.CSA)) < 1e-9);
   assert.equal(upkeep(g, 'CSA'), Math.round(armiesOf(g, 'CSA').reduce((t, a) => t + a.men, 0) * RULES.upkeep.CSA));
 });
+
+import { dangers } from '../js/engine/advice.js';
+import { capture } from '../js/engine/capture.js';
+test('the end screen ranks the biggest reasons from this war', () => {
+  const g = createGame({ side: 'CSA', seed: 15 });
+  for (const a of armiesOf(g, 'CSA').filter(a => a.region === 'NSH')) a.region = 'CHA';
+  capture(g, 'NSH', 'USA', [], null);          // walked in: no army defended it
+  assert.deepEqual(g.stats.falls.CSA.keys, ['NSH']);
+  g.stats.willLost.CSA = { cities: 30, decisions: 12, printing: 9, battles: 3 };
+  g.sides.CSA.will = 0; g.over = { winner: 'USA', turn: 10, why: 'x' };
+  const W = warSummary(g);
+  assert.equal(W.lessons.length, 3);
+  assert.match(W.lessons[0], /Nashville fell with no army of yours inside/);
+  assert.match(W.lessons.join(' '), /fought 0 battles/);
+  assert.match(W.lessons.join(' '), /decisions/);
+});
+
+test('dangers lists empty key cities with enemies next door', () => {
+  const g = createGame({ side: 'CSA', seed: 16, fog: false });
+  for (const a of armiesOf(g, 'CSA').filter(a => a.region === 'NSH')) a.region = 'CHA';
+  armiesOf(g, 'USA')[0].region = 'KY';
+  const d = dangers(g, 'CSA').find(x => x.id === 'NSH');
+  assert.ok(d && d.def === 0 && d.threat > 0);
+});

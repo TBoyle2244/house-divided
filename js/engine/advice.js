@@ -127,6 +127,15 @@ export function generalAdvice(state, side) {
   return out.map(x => ({ ...x, trait: TRAIT_USE[GENERALS[x.gen].trait] || '' }));
 }
 
+// Your key cities and capital with more enemy men you can see next door than your own armies inside.
+export function dangers(state, side) {
+  const foe = enemyOf(side), V = state.fog === false ? null : visibleSet(state, side);
+  const seenFoe = r => (!V || V.has(r)) ? armiesIn(state, r, foe).reduce((t, a) => t + a.men, 0) : 0;
+  return regionsOf(state, side).filter(id => REGIONS[id].key || REGIONS[id].capital === side).map(id => ({
+    id, threat: neighbors(id).reduce((t, n) => t + seenFoe(n), 0), def: armiesIn(state, id, side).reduce((t, a) => t + a.men, 0),
+  })).filter(d => d.threat > d.def).sort((a, b) => b.threat - a.threat);
+}
+
 // A few suggestions for this season, most urgent first.
 export function seasonPlan(state, side) {
   const tips = [], foe = enemyOf(side), S = state.sides[side];
@@ -137,12 +146,8 @@ export function seasonPlan(state, side) {
   if (B.next < 0) tips.push({ kind: 'bad', text: `Money: next season's army pay (${money(B.pay)}) is more than you'll have (${money(B.money + B.income)}). Don't recruit this season.${side === 'CSA' ? ' Blockade runners or printing money can fill the gap.' : ''}` });
   else if (B.net < 0) tips.push({ kind: 'warn', text: `Money: your armies cost ${money(-B.net)} a season more than you earn. Every ${RULES.recruit.men}k you add costs another ${money(B.perRecruit)} a season, forever. Keep some money back.` });
   // Danger: enemy armies you can see next to your key cities or capital.
-  const guard = regionsOf(state, side).filter(id => REGIONS[id].key || REGIONS[id].capital === side);
-  for (const id of guard) {
-    const threat = neighbors(id).reduce((t, n) => t + seenFoe(n), 0);
-    if (!threat) continue;
-    const def = armiesIn(state, id, side).reduce((t, a) => t + a.men, 0);
-    if (threat > def) tips.push({ kind: 'bad', text: `Danger at ${REGIONS[id].name}: about ${Math.round(threat)}k enemy men next door, ${def ? `only ${Math.round(def)}k of yours there` : 'and none of your armies there'}. ${REGIONS[id].capital ? 'Losing your capital costs ' + RULES.capture.capital + ' will.' : 'Losing a key city costs ' + RULES.capture.key + ' will.'} Move an army in and don't move it: armies that stay put dig in.` });
+  for (const { id, threat, def } of dangers(state, side)) {
+    tips.push({ kind: 'bad', text: `Danger at ${REGIONS[id].name}: about ${Math.round(threat)}k enemy men next door, ${def ? `only ${Math.round(def)}k of yours there` : 'and none of your armies there'}. ${REGIONS[id].capital ? 'Losing your capital costs ' + RULES.capture.capital + ' will.' : 'Losing a key city costs ' + RULES.capture.key + ' will.'} Move an army in and don't move it: armies that stay put dig in.` });
   }
   // Good attacks.
   const best = [];
@@ -193,7 +198,8 @@ const cap = t => t[0].toUpperCase() + t.slice(1);
 const WHY = {
   battles: 'lost battles', cities: 'cities and regions taken by the enemy', unpaid: 'seasons the soldiers went unpaid',
   weariness: 'war weariness (every season from 1862)', occupied: 'home regions under enemy occupation', politics: 'idle political generals',
-  raids: 'Confederate cavalry raids', events: 'events and decisions', election: 'Lincoln\'s re-election',
+  raids: 'Confederate cavalry raids', events: 'real events', decisions: 'your decisions and their consequences', policies: 'laws you passed',
+  printing: 'printing money', election: 'Lincoln\'s re-election',
 };
 const FIX = {
   battles: 'Pick your battles: attack at 60% or better, and keep armies dug in where the enemy is strong. As the South, you still have to win some battles to wear Northern will down.',
@@ -203,6 +209,33 @@ const FIX = {
   occupied: 'Take your land back, or stop the enemy taking it: each region they hold drains will every season.',
   events: 'Some history can\'t be avoided. Make up for it with wins.',
 };
+
+// The biggest reasons this war was lost, said as things to do differently, biggest first.
+function lessonsFor(state, me, L, lostKeys, back) {
+  const out = [], W = Object.fromEntries(L.map(l => [l.why, l.n]));
+  const F = (state.stats.falls && state.stats.falls[me]) || { empty: 0, fought: 0, keys: [] };
+  const b = state.stats.battles[me], w = state.stats.won[me];
+  const names = ids => ids.map(k => REGIONS[k].name).join(', ');
+  // Cities that fell with nobody defending them.
+  if ((W.cities || 0) >= 6) {
+    const emptyKeys = F.keys.filter(k => state.owner[k] !== me);
+    if (emptyKeys.length) out.push([W.cities + 5, `${names(emptyKeys)} fell with no army of yours inside, to the local garrison alone. ${F.empty} of the ${F.empty + F.fought} regions you lost fell that way. A garrison can't stop a Union army: each season, look at the Danger tips on the Plan tab and move an army into the threatened city before the enemy gets there, then leave it to dig in.`]);
+    else {
+      const hit = [...new Set([...lostKeys, ...back])];
+      const west = hit.filter(k => WEST.includes(k));
+      out.push([W.cities, west.length > hit.length / 2 ? `The war was lost in the West (${names(west)}). Keep a strong army at Chattanooga and Nashville and move armies by rail to whichever western city is threatened.` : FIX.cities]);
+    }
+  }
+  // Too few battles, or too many lost.
+  if (me === 'CSA' && b < 6) out.push([Math.max(W.battles || 0, 12), `You fought ${plural(b, 'battle')} all war and won ${w}. In our test wars the South's wins came from winning battles, about 6 a war, which drives Northern will down before the fall 1864 election. When the Plan tab shows an attack at 60% or better, take it.`]);
+  else if (b && w / b < 0.4 && (W.battles || 0) >= 6) out.push([W.battles, `You won ${w} of ${b} battles, and lost battles cost ${W.battles} will. Attack only at 60% or better, and let armies that stay put dig in where the enemy is strong.`]);
+  if ((W.decisions || 0) >= 6) out.push([W.decisions, `Your decisions and their later consequences cost ${W.decisions} will. The first choice is what really happened, not the safest one: read both advisors and weigh will against money and men.`]);
+  if ((W.printing || 0) >= 6) out.push([W.printing, `Printing money cost ${W.printing} will. Blockade runners and fewer new men are cheaper ways to pay.`]);
+  if ((W.unpaid || 0) >= 4) out.push([W.unpaid, FIX.unpaid]);
+  if ((W.occupied || 0) >= 8) out.push([W.occupied, `Enemy-held home regions drained ${W.occupied} will, a little every season. Retaking a region nearby with a strong army stops the drain and wins back will.`]);
+  if ((W.events || 0) >= 15) out.push([W.events - 10, `Real events you can't stop cost ${W.events} will. Only wins and taken cities make up for them.`]);
+  return out.sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]);
+}
 
 // Where a side's will went over the war, biggest first: [{ why, n, text }].
 export function willLosses(state, side) {
@@ -237,11 +270,12 @@ export function warSummary(state) {
   if (unpaid) lines.push(`Your soldiers went unpaid ${plural(unpaid, 'season')}: each one cost ${RULES.unpaid.will} will and ${RULES.unpaid.morale} spirit in every army.`);
   const top = !won && L.length ? L[0].why : null;
   let lesson = top && FIX[top] ? FIX[top] : null;
+  const lessons = won ? [] : lessonsFor(state, me, L, lostKeys, back);
   if (top === 'cities' && loser === 'CSA') {
     const hit = [...new Set([...lostKeys, ...back])];
     const west = hit.filter(k => WEST.includes(k)), east = hit.filter(k => !WEST.includes(k));
     if (west.length > east.length) lesson = `This war was lost in the West (${west.map(k => REGIONS[k].name).join(', ')}). Keep a strong army at Chattanooga and Nashville, move armies by rail to whichever western city is threatened, and don't leave Memphis and Arkansas empty.`;
     else if (east.length) lesson = `This war was lost in the East (${east.map(k => REGIONS[k].name).join(', ')}). Keep your best army dug in in front of Richmond, and guard the coast.`;
   }
-  return { won, lines, lesson };
+  return { won, lines, lesson: lessons.length ? lessons[0] : lesson, lessons: lessons.length ? lessons : lesson ? [lesson] : [] };
 }

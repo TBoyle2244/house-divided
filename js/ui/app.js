@@ -14,7 +14,7 @@ import { guideHTML } from './guide.js';
 import { VERSION } from '../version.js';
 import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
-import { goals, budget, willDrift, actionList, seasonPlan, warSummary, generalAdvice, TRAIT_USE } from '../engine/advice.js';
+import { goals, budget, willDrift, actionList, seasonPlan, warSummary, generalAdvice, TRAIT_USE, dangers } from '../engine/advice.js';
 
 const KEY = 'house-divided-save';
 const $ = sel => document.querySelector(sel);
@@ -466,7 +466,7 @@ function scoreHTML() {
 }
 function whyHTML() {
   const w = warSummary(game); if (!w) return '';
-  return `<div class="card why"><h3>${w.won ? 'How you won' : 'Why you lost'}</h3>${w.lines.map(l => `<p>${esc(l)}</p>`).join('')}${w.lesson ? `<p><b>Next time:</b> ${esc(w.lesson)}</p>` : ''}</div>`;
+  return `<div class="card why"><h3>${w.won ? 'How you won' : 'Why you lost'}</h3>${w.lines.map(l => `<p>${esc(l)}</p>`).join('')}${w.lessons.length ? `<p><b>Next time:</b></p><ol class="lessons">${w.lessons.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}</div>`;
 }
 function showGameOver() {
   const o = game.over, won = o.winner === game.side;
@@ -536,6 +536,12 @@ function endSeason() {
   const left = armiesOf(game, game.side).filter(a => a.moves > 0).length;
   const go = () => { closeModal(); endTurn(game); ui.armyId = null; ui.region = null; ui.undo = []; ui.showEnemy = true; ui.replay = false; save(); render(); showSeasonReport(); };
   const B = budget(game, game.side);
+  const open = dangers(game, game.side).filter(d => !d.def);
+  if (open.length && !ui.confirmEnd) {
+    modal(`<h2>${esc(REGIONS[open[0].id].name)} has no army</h2><p>About ${Math.round(open[0].threat)}k enemy men are next door${open.length > 1 ? `, and ${open.slice(1).map(d => esc(REGIONS[d.id].name)).join(', ')} ${open.length > 2 ? 'are' : 'is'} empty too` : ''}. The local garrison alone can't stop them, and losing a key city costs at least ${RULES.capture.key} will (the capital ${RULES.capture.capital}).</p><p class="muted">Move an army in this season and it digs in next season.</p>
+      <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season anyway</button></div>`);
+    return;
+  }
   if (B.next < 0 && !ui.confirmEnd) {
     modal(`<h2>You can't pay your soldiers</h2><p>Next season you'll have ${money(B.money + B.income)} and owe ${money(B.pay)} in army pay. Unpaid, your will drops ${RULES.unpaid.will} and every army's spirit drops ${RULES.unpaid.morale}.</p><p class="muted">${game.side === 'CSA' ? 'Blockade runners or printing money (Government tab) can cover it. ' : ''}It happens again every season until income catches up, so stop recruiting.</p>
       <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season anyway</button></div>`);
