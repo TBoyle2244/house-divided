@@ -60,7 +60,11 @@ function applyScenario(state, start, sc) {
     else if (g.from < sc.turn) state.gens[id].status = 'pool';
   }
   const xp = Object.entries(RULES.xp.start).filter(([t]) => +t <= sc.turn).map(([, v]) => v).pop() || 0; // armies of a later start have seen war
-  for (const a of sc.armies) addArmy(state, a.side, a.name, a.region, a.men, a.gen).xp = a.xp ?? xp;
+  for (const a of sc.armies) {
+    const army = addArmy(state, a.side, a.name, a.region, a.men, a.gen);
+    army.xp = a.xp ?? xp;
+    if (a.second) { army.second = a.second; state.gens[a.second].status = 'second'; }
+  }
   state.lastWin = { USA: sc.turn - 1, CSA: sc.turn - 1 };
   if (riverCut(state)) state.flags.riverCut = sc.turn - 1; // already cut before this start: no fresh shock
   return state;

@@ -2,12 +2,12 @@
 // income: money ($ millions) it gives its owner each season. men: recruits (thousands) each season.
 // fort: defense bonus. port: can be blockaded and reached by a Union naval landing. river: Union gunboats help here.
 // key: one of the seven objectives that decide the war if it lasts to spring 1865.
-// battle: the real battle fought in this area, used to name fights here.
+// battle: used to name fights here. Usually a real battle fought in this area ('Cairo' is only a place name).
 
 export const REGIONS = {
   PHL: { name: 'Pennsylvania', owner: 'USA', guard: true, x: 300, y: 22, income: 30, men: 12, battle: 'Gettysburg' },
   OHI: { name: 'Ohio', owner: 'USA', guard: true, x: 180, y: 48, income: 24, men: 12, battle: 'Buffington Island' },
-  CAI: { name: 'Illinois & Cairo', owner: 'USA', guard: true, x: 110, y: 100, income: 12, men: 6, river: true, battle: 'Belmont' },
+  CAI: { name: 'Illinois & Cairo', owner: 'USA', guard: true, x: 110, y: 100, income: 12, men: 6, river: true, battle: 'Cairo' },
   MO: { name: 'Missouri', owner: 'USA', x: 45, y: 105, income: 6, men: 3, river: true, battle: "Wilson's Creek" },
   KY: { name: 'Kentucky', owner: 'USA', x: 165, y: 130, income: 6, men: 3, battle: 'Perryville' },
   WVA: { name: 'Western Virginia', owner: 'USA', x: 222, y: 92, income: 3, men: 2, battle: 'Rich Mountain' },

@@ -501,7 +501,7 @@ function showGameOver() {
     ${scoreHTML()}
     <h3>Achievements this war</h3>
     ${earned.length ? earned.map(a => `<div class="ach got ${fresh.includes(a.id) ? 'new' : ''}"><span class="medal">★</span><div><b>${a.name}</b>${fresh.includes(a.id) ? ' <span class="tag">New</span>' : ''}<div class="muted">${a.text}</div></div></div>`).join('') : '<p class="muted">None this time.</p>'}
-    <div class="news"><b>What really happened</b><div>Lee surrendered to Grant at Appomattox Court House on April 9, 1865. About 620,000 soldiers died, and the Thirteenth Amendment ended slavery in the United States that December.</div></div>
+    <div class="news"><b>What really happened</b><div>Lee surrendered to Grant at Appomattox Court House on April 9, 1865. Estimates of the soldiers who died run from about 620,000 to 750,000, and the Thirteenth Amendment ended slavery in the United States that December.</div><div style="margin-top:6px">The Confederacy was founded to protect slavery. The Union won with more people, factories and railroads, a naval blockade, control of the Mississippi, and the service of nearly 200,000 Black soldiers and sailors.</div></div>
     <div class="actions"><button data-act="close">Look at the map</button><button class="primary" data-act="quit">Main menu</button></div>`);
 }
 function showSuggest(fresh = true) {

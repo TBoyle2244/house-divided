@@ -31,7 +31,7 @@ export const EVENTS = [
       { label: 'Overrule Frémont', text: 'What really happened. Kentucky stays loyal; abolitionists are angry.', effects: { will: { USA: -1 } } },
       { label: 'Let the order stand', text: 'Antislavery Northerners cheer and Europe takes note, but Kentucky\'s young men flock south. (What-if)', effects: { will: { USA: 2 }, recognition: -8, men: { CSA: 12 } } },
     ] },
-  { turn: 2, title: 'Polk invades Kentucky', date: 'September 3, 1861',
+  { turn: 2, title: 'Polk invades Kentucky', date: 'September 1861',
     text: 'Confederate General Leonidas Polk seizes Columbus, Kentucky, breaking its neutrality. Kentucky\'s legislature asks the Union for help. Kentucky is now open to both armies.',
     effects: { will: { USA: 1 } } },
   { turn: 2, title: 'The Trent Affair', date: 'November 8, 1861', choice: 'USA',
@@ -71,7 +71,7 @@ export const EVENTS = [
     effects: { will: { USA: -2 } } },
   { turn: 9, title: 'Prisoner exchanges break down', date: 'Summer 1863', choice: 'USA',
     when: s => s.flags.emancipation,
-    text: 'The Confederacy says captured Black Union soldiers will be enslaved or killed, not exchanged. Grant and Lincoln must decide whether to keep trading prisoners.',
+    text: 'The Confederacy says captured Black Union soldiers will be enslaved or killed, not exchanged. Lincoln must decide whether to keep trading prisoners.',
     options: [
       { label: 'No exchanges unless all are treated equally', text: 'What really happened. The South loses the men it needed back; prison camps fill on both sides.', effects: { men: { CSA: -10 }, will: { USA: -2 } } },
       { label: 'Keep exchanging white soldiers', text: 'Families of prisoners are relieved, but Black soldiers are abandoned and their recruiting suffers. (What-if)', effects: { men: { CSA: 8, USA: -8 }, will: { USA: 1 } } },
@@ -109,7 +109,7 @@ export const EVENTS = [
 
   // ---------- Big decisions (added in 0.6.0) ----------
   { turn: 4, title: 'A Confederate draft?', date: 'April 16, 1862', choice: 'CSA', when: s => !s.flags.conscription,
-    text: 'The one-year enlistments of 1861 are running out just as Union armies push into Tennessee and toward Richmond. President Davis asks Congress for the first draft in American history: every white man from 18 to 35 must serve.',
+    text: 'The one-year enlistments of 1861 are running out just as Union armies push into Tennessee and toward Richmond. President Davis asks Congress for the first national draft in American history: every white man from 18 to 35 must serve.',
     options: [
       { label: 'Pass the Conscription Act', text: 'What really happened. A big boost in recruits now and every season, but "a rich man\'s war and a poor man\'s fight" angers many.', act: 'enact:conscription' },
       { label: 'Rely on volunteers', text: 'Keeps the people happier, but your army stays small. You can still pass it later on the Government tab. (What-if)', effects: { will: { CSA: 1 } } },
@@ -153,7 +153,7 @@ export const EVENTS = [
     ] },
   { turn: 13, title: 'Replace Johnston with Hood?', date: 'July 17, 1864', choice: 'CSA',
     when: s => s.gens.jejohnston && s.gens.jejohnston.status === 'army' && s.gens.hood && s.gens.hood.status === 'pool',
-    text: 'Joseph E. Johnston has fallen back almost to Atlanta without a big battle, saving his army but giving up north Georgia. Davis, who distrusts him, can hand the army to John Bell Hood, a fighter who has lost the use of an arm and a leg.',
+    text: 'Joseph E. Johnston has kept falling back, past Resaca and Kennesaw Mountain, almost to Atlanta. He has saved his army but given up north Georgia. Davis, who distrusts him, can hand the army to John Bell Hood, a fighter who has lost a leg and been badly wounded in the arm.',
     options: [
       { label: 'Give the army to Hood', text: 'What really happened. Hood attacks at once. Brave, but costly.', act: 'replace:jejohnston:hood' },
       { label: 'Keep Johnston', text: 'Johnston keeps digging in, but people wonder whether he will ever fight. (What-if)', effects: { will: { CSA: -1 } } },

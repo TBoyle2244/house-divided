@@ -1,6 +1,6 @@
 // Where you can start the war. 1861 uses the starting setup in generals.js and rules.js.
-// Later starts put the map, the armies and the generals where they really stood that spring.
-// Army sizes (thousands) are scaled to the game, like every army in it: about two-thirds of the real numbers.
+// Later starts put the map, the armies and the generals close to where they really stood that spring.
+// Army sizes (thousands) are scaled to the game, not real head counts. Union armies are scaled down more.
 // Money, recruits, will, blockade and recognition are the game's judgment of how things stood.
 // retired: generals who had really been removed from field command by then (they can't be picked).
 // Generals who had really died by then are left out on their own (see fate and gone in generals.js).
@@ -25,7 +25,7 @@ export const SCENARIOS = {
       { name: 'Army of the Tennessee', side: 'USA', region: 'NSH', men: 24, gen: 'grant' },
       { name: 'Army of the Ohio', side: 'USA', region: 'NSH', men: 20, gen: 'buell' },
       { name: 'Army of the Mississippi', side: 'USA', region: 'CAI', men: 12, gen: 'pope' },
-      { name: 'Army of the Southwest', side: 'USA', region: 'MO', men: 8, gen: null },
+      { name: 'Army of the Southwest', side: 'USA', region: 'MO', men: 8, gen: 'curtis' },
       { name: 'Army of the Potomac (Confederate)', side: 'CSA', region: 'FRE', men: 34, gen: 'jejohnston' },
       { name: 'Valley Army', side: 'CSA', region: 'SHN', men: 8, gen: 'jackson' },
       { name: 'Army of the Peninsula', side: 'CSA', region: 'RIC', men: 10, gen: 'magruder' },
@@ -64,19 +64,19 @@ export const SCENARIOS = {
     blurb: 'Vicksburg and Chattanooga have fallen. Grant now commands every Union army and comes for Lee, while Sherman aims at Atlanta. Lincoln must win re-election in the fall.',
     union: ['MO', 'KY', 'NSH', 'MEM', 'COR', 'NOL', 'NVA', 'VIC', 'CHA', 'ETN', 'ARK'],
     flags: { gunboats: true, conscription: true, emancipation: 7, draft: true },
-    sides: { USA: { money: 45, manpower: 110, will: 46 }, CSA: { money: 25, manpower: 45, will: 42 } },
+    sides: { USA: { money: 45, manpower: 110, will: 46 }, CSA: { money: 41, manpower: 45, will: 42 } },
     blockade: 65, recognition: 5,
     retired: ['mcclellan', 'mcdowell', 'pope', 'buell', 'halleck', 'fremont', 'magruder', 'rosecrans', 'pemberton', 'bragg'],
     armies: [
-      { name: 'Army of the Potomac', side: 'USA', region: 'NVA', men: 62, gen: 'grant' },
+      { name: 'Army of the Potomac', side: 'USA', region: 'NVA', men: 62, gen: 'grant', second: 'meade' },
       { name: 'Army of the James', side: 'USA', region: 'PEN', men: 18, gen: 'butler' },
       { name: 'Army of West Virginia', side: 'USA', region: 'WVA', men: 8, gen: null },
-      { name: 'Army of the Tennessee', side: 'USA', region: 'CHA', men: 42, gen: 'sherman' },
-      { name: 'Army of the Cumberland', side: 'USA', region: 'CHA', men: 26, gen: 'thomas' },
+      { name: 'Armies of Tennessee & Ohio', side: 'USA', region: 'CHA', men: 28, gen: 'sherman', second: 'mcpherson' },
+      { name: 'Army of the Cumberland', side: 'USA', region: 'CHA', men: 40, gen: 'thomas' },
       { name: 'Army of the Gulf', side: 'USA', region: 'NOL', men: 12, gen: 'banks' },
-      { name: 'Army of Northern Virginia', side: 'CSA', region: 'FRE', men: 36, gen: 'lee' },
+      { name: 'Army of Northern Virginia', side: 'CSA', region: 'FRE', men: 36, gen: 'lee', second: 'stuart' },
       { name: 'First Corps (Longstreet)', side: 'CSA', region: 'FRE', men: 10, gen: 'longstreet' },
-      { name: 'Cavalry Corps', side: 'CSA', region: 'SHN', men: 5, gen: 'stuart' },
+      { name: 'Department of Western Virginia', side: 'CSA', region: 'SHN', men: 5, gen: 'breckinridge' },
       { name: 'Army of Tennessee', side: 'CSA', region: 'ATL', men: 38, gen: 'jejohnston' },
       { name: 'Department of North Carolina', side: 'CSA', region: 'CAR', men: 10, gen: 'beauregard' },
       { name: 'Army of Mississippi', side: 'CSA', region: 'MOB', men: 12, gen: 'polk' },

@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.15.0';
+export const VERSION = '0.15.1';
 export const CHANGELOG = [
+  { v: '0.15.1', date: '2026-12-29', text: 'The history has been checked and corrected: armies and commanders are closer to where they really were, three real generals join the war, and several events and the end screen tell the story more accurately.' },
   { v: '0.15.0', date: '2026-12-29', text: 'Music and sound effects: camp songs, fife and drum, cannon and musket fire in battle, a bugle call when you win, train whistles, and a telegraph when a decision arrives. A Union victory plays Battle Hymn of the Republic; a defeat plays Taps. Turn music or sounds off on the start screen or in the Menu.' },
   { v: '0.14.0', date: '2026-12-28', text: 'New Suggest moves button (Map and Plan tabs): see what the computer would do in your seat this season, with the odds of each attack. Do one step, do them all, or see them as gold arrows on the map. It only sees what you see.' },
   { v: '0.13.0', date: '2026-12-28', text: 'Veteran armies: battles turn green armies veteran (+7%) and then crack (+15%). Cautious generals (McClellan, Buell, Halleck, Rosecrans, Meade, Joseph E. Johnston) sometimes hesitate and won\'t attack that season. Lose Memphis, Vicksburg and New Orleans and the Confederacy is cut in two: the West stops sending money and men east.' },
