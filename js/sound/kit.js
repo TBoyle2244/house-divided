@@ -108,9 +108,17 @@ function schedule(band, song, t0, from, to) {
   }
 }
 
+// Sounds that are due a little later. Each waits in a named slot: a newer one replaces it, and cancel() drops them.
+export function delayedSounds(play) {
+  const waiting = new Map();
+  const cancel = (...slots) => { for (const s of slots.length ? slots : [...waiting.keys()]) { clearTimeout(waiting.get(s)); waiting.delete(s); } };
+  const later = (name, ms, slot = name) => { cancel(slot); waiting.set(slot, setTimeout(() => { waiting.delete(slot); play(name); }, ms)); };
+  return { later, cancel };
+}
+
 // The game's sound system. songs = { name: song }, fx = { name: (band, time, arg) => {} }
 export function createSound({ key, songs, fx, musicLevel = 0.5, gap = 6 }) {
-  let ctx = null, band, tunes, musicBus, fxBus, list = null, idx = 0, cur = null, timer = null;
+  let ctx = null, band, tunes, musicBus, fxBus, list = null, idx = 0, cur = null, timer = null, dipUntil = 0;
   const last = {};
   const read = k => { try { return localStorage.getItem(`${key}-${k}`) !== '0'; } catch { return true; } };
   const write = (k, on) => { try { localStorage.setItem(`${key}-${k}`, on ? '1' : '0'); } catch { /* private mode */ } };
@@ -140,19 +148,27 @@ export function createSound({ key, songs, fx, musicLevel = 0.5, gap = 6 }) {
     const next = names ? [].concat(names) : null;
     if (String(next) === String(list)) return;
     list = next; idx = 0; cur = null;
-    if (ctx) { const g = musicBus.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.setValueAtTime(0, t + 0.55); g.linearRampToValueAtTime(on.music ? musicLevel : 0, t + 0.9); }
+    if (!ctx) return;
+    // Fade the new tune in, staying low if a long effect is still sounding
+    const g = musicBus.gain, t = ctx.currentTime, dip = on.music && dipUntil > t;
+    g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.setValueAtTime(0, t + 0.55); g.linearRampToValueAtTime(on.music ? musicLevel * (dip ? 0.15 : 1) : 0, t + 0.9);
+    if (dip) g.setTargetAtTime(musicLevel, Math.max(dipUntil, t + 0.9), 0.5);
   }
+  // Hold the music low until the longest effect so far has finished, then bring it back
+  function duck(now) { const g = musicBus.gain; g.cancelScheduledValues(now); g.setTargetAtTime(musicLevel * 0.15, now, 0.08); g.setTargetAtTime(musicLevel, dipUntil, 0.5); }
   function sfx(name, arg) {
     if (!ctx || !on.fx || ctx.state !== 'running' || !fx[name]) return;
     const now = ctx.currentTime; if (now - (last[name] ?? -1) < 0.05) return; last[name] = now;
     const dur = fx[name](band, now + 0.01, arg);
     // Long effects push the music down so both don't fight
-    if (dur > 1 && on.music) { const g = musicBus.gain; g.cancelScheduledValues(now); g.setTargetAtTime(musicLevel * 0.15, now, 0.08); g.setTargetAtTime(musicLevel, now + dur, 0.5); }
+    if (dur > 1) dipUntil = Math.max(dipUntil, now + dur);
+    if (dur > 1 && on.music) duck(now);
   }
   function toggle(which) {
     on[which] = !on[which]; write(which, on[which]);
     if (ctx) { const g = (which === 'music' ? musicBus : fxBus).gain; g.cancelScheduledValues(0); g.setTargetAtTime(on[which] ? (which === 'music' ? musicLevel : 0.9) : 0, ctx.currentTime, 0.05); }
     if (which === 'music') cur = null;
+    if (ctx && which === 'music' && on.music && dipUntil > ctx.currentTime) duck(ctx.currentTime);
     return on[which];
   }
   // Browsers only allow sound after a tap, and phones pause it when you leave the page

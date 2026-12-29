@@ -38,19 +38,34 @@ const shot = (k, t, v) => { k.noise(t, 0.09, v, 2600, 'lowpass', { f2: 700, room
 const cannon = (k, t, v) => { k.slide(t, 110, 32, 0.9, v, 'sine', true); k.noise(t, 0.7, v * 0.8, 900, 'lowpass', { f2: 90, room: true }); };
 const drums = (k, t, bars) => { for (let i = 0; i < bars * 4; i++) { k.play.snare(t + i * 0.25, 0, 0, 0.3); if (i % 4 === 3) k.play.snare(t + i * 0.25 + 0.125, 0, 0, 0.22); if (i % 4 === 0) k.play.boom(t + i * 0.25, 0, 0, 0.3); } };
 const bugle = (k, t, notes, v = 0.34) => { let at = t; for (const [n, d] of notes) { k.note('bugle', n, at, d, v); at += d; } };
+// Telegraph key: a click and a tone for each dot or dash
+const morse = (k, t, code, click, tone) => { let at = t; for (const c of code) { if (c === ' ') { at += 0.1; continue; } const d = c === '-' ? 0.13 : 0.045; k.noise(at, 0.015, click, 2500, 'bandpass', { q: 3 }); k.slide(at, 880, 880, d, tone, 'square'); at += d + 0.05; } };
+// Cannon heard from a long way off: quieter and with the edge gone
+const farCannon = (k, t, v) => { k.slide(t, 75, 30, 0.8, v, 'sine', true); k.noise(t, 0.6, v * 0.6, 320, 'lowpass', { f2: 70, a: 0.03, room: true }); };
+// The calls that open a battle, one picked each time (never the same twice running)
+const CHARGES = [['c5', 'c5', 'e5', 'g5'], ['g4', 'c5', 'c5', 'e5'], ['c5', 'e5', 'c5', 'g5']];
+let charge = 0;
+const nextCharge = () => { charge = (charge + 1 + Math.floor(Math.random() * 2)) % CHARGES.length; return CHARGES[charge].map((n, i) => [n, i === 3 ? 0.3 : 0.1]); };
 // Each effect gets the instruments, the start time and sometimes a size from 0 to 1. It returns its length in seconds.
 export const FX = {
-  tap: (k, t) => { k.slide(t, 520, 380, 0.05, 0.12, 'triangle'); },
+  tap: (k, t) => { const p = 0.96 + Math.random() * 0.08; k.slide(t, 520 * p, 380 * p, 0.05, 0.12, 'triangle'); },
+  refuse: (k, t) => { for (const x of [0, 0.14]) { k.slide(t + x, 130, 70, 0.11, 0.24); k.noise(t + x, 0.06, 0.06, 450); } },
   page: (k, t) => { k.noise(t, 0.22, 0.16, 1200, 'bandpass', { f2: 4200, a: 0.08 }); },
   pick: (k, t) => { k.play.snare(t, 0, 0, 0.22); k.play.snare(t + 0.09, 0, 0, 0.26); },
   march: (k, t) => { drums(k, t, 1); },
   train: (k, t) => { for (const f of [466, 554, 698]) k.slide(t, f, f * 0.985, 0.8, 0.09, 'sawtooth', true); for (let i = 0; i < 6; i++) k.noise(t + 0.5 + i * 0.17, 0.12, 0.24 - i * 0.03, 500, 'bandpass'); return 1.5; },
   recruit: (k, t) => { bugle(k, t, [['g4', 0.12], ['c5', 0.12], ['e5', 0.12], ['g5', 0.4]]); },
   order: (k, t) => { k.noise(t, 0.3, 0.12, 3200, 'bandpass', { a: 0.1 }); k.slide(t + 0.32, 190, 70, 0.14, 0.5, 'triangle', true); k.noise(t + 0.32, 0.05, 0.2, 800); },
-  telegraph: (k, t) => { let at = t; for (const c of '..-. .-. -') { if (c === ' ') { at += 0.1; continue; } const d = c === '-' ? 0.13 : 0.045; k.noise(at, 0.015, 0.25, 2500, 'bandpass', { q: 3 }); k.slide(at, 880, 880, d, 0.12, 'square'); at += d + 0.05; } return 1.1; },
-  battle: (k, t, size = 0.5) => { bugle(k, t, [['c5', 0.1], ['c5', 0.1], ['e5', 0.1], ['g5', 0.3]], 0.22); const n = 2 + Math.round(size * 4);
+  telegraph: (k, t) => { morse(k, t, '..-. .-. -', 0.25, 0.12); return 1.1; },
+  // A shorter, softer message, for news in the season report
+  wire: (k, t) => { morse(k, t, '-. .-', 0.12, 0.05); return 0.7; },
+  battle: (k, t, size = 0.5) => { bugle(k, t, nextCharge(), 0.22); const n = 2 + Math.round(size * 4);
     for (let i = 0; i < n; i++) cannon(k, t + 0.55 + i * (2 / n) + Math.random() * 0.15, 0.5 + Math.random() * 0.25); for (let i = 0; i < 14 + size * 34; i++) shot(k, t + 0.6 + Math.random() * 2, 0.08 + Math.random() * 0.12); return 3.2; },
-  cannon: (k, t) => { cannon(k, t, 0.7); },
+  // Against a garrison: muskets and one light gun
+  skirmish: (k, t) => { cannon(k, t + 0.35, 0.28); for (let i = 0; i < 14; i++) shot(k, t + Math.random() * 1.6, 0.07 + Math.random() * 0.08); return 1.9; },
+  // The enemy's battles, heard from far off
+  distant: (k, t) => { farCannon(k, t, 0.24); farCannon(k, t + 0.85 + Math.random() * 0.2, 0.18);
+    for (let i = 0; i < 12; i++) k.noise(t + 0.2 + Math.random() * 1.6, 0.07, 0.025 + Math.random() * 0.03, 1100, 'lowpass', { f2: 450, room: true }); return 2.1; },
   victory: (k, t) => { bugle(k, t, [['g4', 0.14], ['c5', 0.14], ['e5', 0.14], ['g5', 0.28], ['e5', 0.14], ['g5', 0.6]]); k.noise(t + 0.5, 1.2, 0.16, 1000, 'bandpass', { a: 0.3, room: true }); return 1.8; },
   defeat: (k, t) => { bugle(k, t, [['e5', 0.35], ['c5', 0.35], ['a4', 0.9]], 0.24); k.play.roll(t, 0, 1.4, 0.16); return 1.7; },
   season: (k, t) => { k.play.roll(t, 0, 0.6, 0.3); k.play.boom(t + 0.62, 0, 0, 0.5); k.noise(t + 0.75, 0.22, 0.14, 1200, 'bandpass', { f2: 4200, a: 0.08 }); },

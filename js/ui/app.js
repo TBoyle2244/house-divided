@@ -17,7 +17,7 @@ import { VERSION } from '../version.js';
 import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
 import { suggest, doSuggestion } from '../engine/suggest.js';
-import { createSound } from '../sound/kit.js';
+import { createSound, delayedSounds } from '../sound/kit.js';
 import { SONGS, FX } from '../sound/sounds.js';
 import { goals, budget, willDrift, actionList, seasonPlan, warSummary, generalAdvice, TRAIT_USE, dangers } from '../engine/advice.js';
 
@@ -34,12 +34,28 @@ function playMusic() {
   if (!game.over) return sound.music(game.side === 'USA' ? ['camp', 'field', 'letters', 'doodle'] : ['letters', 'field', 'camp']);
   sound.music(game.over.winner !== game.side ? ['taps', 'letters'] : game.side === 'USA' ? ['hymn', 'camp'] : ['field', 'camp']);
 }
-// A battle, then a bugle call for how it went for you
+const queue = delayedSounds(name => sound.sfx(name));
+// The victory or defeat call, after `ms`. Only one is ever waiting.
+function warCall(won, ms) { ui.callAt = Date.now() + ms; queue.later(won ? 'victory' : 'defeat', ms, 'call'); }
+// A battle, then a bugle call for how it went for you (or for the war, if that battle ended it)
 function battleSound(r) {
-  sound.sfx('battle', Math.min(1, (r.aMen + r.dMen) / 200));
-  setTimeout(() => sound.sfx(r.winner === game?.side ? 'victory' : 'defeat'), 3300);
+  sound.sfx(r.skirmish ? 'skirmish' : 'battle', Math.min(1, (r.aMen + r.dMen) / 200));
+  if (game.over) ui.ended = game; // this is the war's call too
+  warCall((game.over || r).winner === game.side, r.skirmish ? 2000 : 3300);
 }
-const soundButtons = () => `<div class="seg">${[['music', 'Music'], ['fx', 'Sound effects']].map(([k, l]) => `<button class="${sound.on[k] ? 'on' : ''}" data-act="sound" data-which="${k}" aria-pressed="${sound.on[k]}">${l} ${sound.on[k] ? 'on' : 'off'}</button>`).join('')}</div>`;
+const SOUNDS = [['music', 'Music'], ['fx', 'Sound effects']];
+const soundButtons = () => `<div class="seg">${SOUNDS.map(([k, l]) => `<button class="${sound.on[k] ? 'on' : ''}" data-act="sound" data-which="${k}" aria-pressed="${sound.on[k]}">${l} ${sound.on[k] ? 'on' : 'off'}</button>`).join('')}</div>`;
+// The small pair in the war room's top bar: a note for music, a speaker for sound effects, struck through when off
+const ICONS = { music: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', fx: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' };
+const soundIcons = () => SOUNDS.map(([k, l]) => `<button class="snd${sound.on[k] ? '' : ' off'}" data-act="sound" data-which="${k}" aria-label="${l}" title="${l} ${sound.on[k] ? 'on' : 'off'}" aria-pressed="${sound.on[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${ICONS[k]}<path class="slash" d="M3 3l18 18"/></svg></button>`).join('');
+// Bring every sound switch on the page up to date where it stands, so an open sheet and the scroll stay put
+function syncSoundButtons() {
+  for (const b of document.querySelectorAll('[data-act=sound]')) {
+    const k = b.dataset.which, on = sound.on[k], label = `${SOUNDS.find(s => s[0] === k)[1]} ${on ? 'on' : 'off'}`;
+    b.setAttribute('aria-pressed', on);
+    if (b.classList.contains('snd')) { b.classList.toggle('off', !on); b.title = label; } else { b.classList.toggle('on', on); b.textContent = label; }
+  }
+}
 const vis = () => (game.fog === false ? null : visibleSet(game, game.side));
 const seen = (a, V = vis()) => !V || a.side === game.side || V.has(a.region);
 const ui = { startYear: 1861, startFog: true, tab: 'map', region: null, armyId: null, startSide: 'USA', startDiff: 'normal', guideFrom: null, undo: [], showEnemy: false, replay: false };
@@ -138,6 +154,7 @@ function startScreen() {
     <div class="muted caps">A Civil War strategy game</div>
     <div class="title">HOUSE DIVIDED</div>
     <div class="quote">"A house divided against itself cannot stand." Abraham Lincoln, 1858</div>
+    ${soundButtons()}
     ${saved && !saved.over ? `<button class="primary" data-act="continue" style="width:100%">Continue: ${SIDE_NAME[saved.side]}, ${seasonName(saved.turn)}</button><h3>Or start a new war</h3>` : ''}
     <div class="pick">
       <button class="usa ${ui.startSide === 'USA' ? 'on' : ''}" data-act="pick-side" data-side="USA">The Union<br><small>Abraham Lincoln</small></button>
@@ -160,7 +177,6 @@ function startScreen() {
     <h3>Or play a short mission</h3>
     <div class="missions">${Object.entries(MISSIONS).map(([id, m]) => `<button class="mission ${m.side}" data-act="mission" data-id="${id}"><b>${m.title}</b><small>${m.side === 'USA' ? 'Union' : 'Confederacy'} · ${m.end - SCENARIOS[m.start].turn + 1} seasons</small><small>${esc(m.blurb)}</small></button>`).join('')}</div>
     <div class="start-help"><button data-act="guide-open" data-sec="quick">How to play</button><button data-act="guide-open" data-sec="faq">Questions (FAQ)</button><button data-act="achievements">Achievements ${achieved().length} of ${ACHIEVEMENTS.length}</button></div>
-    ${soundButtons()}
     <p class="muted">Version ${VERSION} <button class="small" data-act="check-update">Check for updates</button></p>
     <p class="muted" id="update-msg"></p>
   </div>`;
@@ -174,7 +190,7 @@ function topBar() {
   const me = game.side, S = game.sides[me], B = budget(game, me);
   return `<div class="top">
     <div class="row"><span class="season grow">${seasonName(game.turn)}</span><span class="side ${me}">${SIDE_NAME[me]}</span>
-      <button class="qbtn" data-act="guide-open" data-sec="meters" aria-label="Help">?</button><button class="menu-btn" data-act="menu">Menu</button></div>
+      ${soundIcons()}<button class="qbtn" data-act="guide-open" data-sec="meters" aria-label="Help">?</button><button class="menu-btn" data-act="menu">Menu</button></div>
     <div class="meters">
       ${meter('Union will', game.sides.USA.will, '#6f8fd0')}
       ${meter('Rebel will', game.sides.CSA.will, '#b3aca2')}
@@ -450,14 +466,18 @@ function showEventChoice() {
     ${e.options.some(o => o.later) ? '<p class="muted">Choices can come back to help or hurt you in a later season.</p>' : ''}`);
   return true;
 }
-function showSeasonReport() {
+// answered: the player has just made a decision, so the telegraph has only just played
+function showSeasonReport(answered = false) {
+  queue.cancel('guns', 'wire');
   if (game.over) return showGameOver();
   if (showEventChoice()) return;
   const mine = game.side;
   const news = (game.news || []).filter(n => !n.side || n.side === mine);
   const fights = game.aiReports || [];
   sound.sfx('season');
-  if (fights.length) setTimeout(() => sound.sfx('cannon'), 900);
+  // After the drum roll come the distant guns, and after those the telegraph, so they don't pile up
+  if (fights.length) queue.later('distant', 900, 'guns');
+  if (news.length && !answered) queue.later('wire', fights.length ? 3200 : 1300);
   modal(`${paperHTML()}
     ${fights.length ? `<h3>The enemy moved</h3>${fights.map(battleHTML).join('')}` : ''}
     ${news.map(n => `<div class="news">${n.date ? `<div class="date">${n.date}</div>` : ''}<b>${esc(n.title)}</b><div>${esc(n.text)}</div></div>`).join('')}
@@ -512,6 +532,9 @@ function showGameOver() {
   const o = game.over, won = o.winner === game.side;
   const { now, fresh } = recordAchievements();
   const earned = ACHIEVEMENTS.filter(a => now.includes(a.id));
+  queue.cancel('guns', 'wire');
+  if (ui.ended !== game) { ui.ended = game; warCall(won, 0); } // ended by the vote, will, time or a mission
+  if (fresh.length) queue.later('medal', Math.max(300, ui.callAt + 2000 - Date.now()));
   modal(`<h2>${won ? 'Victory' : 'Defeat'}: ${SIDE_NAME[o.winner]} wins</h2><p>${esc(o.why)}</p>
     <p class="muted">${seasonName(o.turn)}. Union will ${Math.round(game.sides.USA.will)}, Confederate will ${Math.round(game.sides.CSA.will)}. Union held ${keysHeld(game, 'USA').length} of 7 key objectives.</p>
     ${whyHTML()}
@@ -536,7 +559,7 @@ function doSuggested(list) {
   for (const s of list) {
     const before = serialize(game);
     const res = doSuggestion(game, s);
-    if (!res.ok) { ui.sugKeep = false; ui.sug = null; ui.sugShow = false; save(); render(); toast(`Stopped: ${res.error} Tap Suggest moves for a fresh plan.`); return; }
+    if (!res.ok) { sound.sfx('refuse'); ui.sugKeep = false; ui.sug = null; ui.sugShow = false; save(); render(); toast(`Stopped: ${res.error} Tap Suggest moves for a fresh plan.`); return; }
     if (res.report) { ui.undo = []; ui.sugKeep = false; ui.sug = null; ui.sugShow = false; afterAction(res, 'march', true); return; }
     ui.undo.push(before); if (ui.undo.length > 20) ui.undo.shift();
     if (game.over) break;
@@ -589,11 +612,12 @@ function doAct(fn, what = 'order') {
   return afterAction(res, what);
 }
 function afterAction(res, what = 'march', suggested = false) {
-  if (!res.ok) { toast(res.error); return; }
-  if (res.report) battleSound(res.report); else sound.sfx(what);
+  if (!res.ok) { sound.sfx('refuse'); toast(res.error); return; }
+  if (!res.report) sound.sfx(what);
   if (res.msg) toast(res.msg);
   else if (!game.over && budget(game, game.side).next < 0) toast('Careful: next season you can\'t pay your soldiers. See the Plan tab.');
   checkVictory(game);
+  if (res.report) battleSound(res.report); // after the victory check, so it knows whether the war is over
   save();
   render();
   if (res.report) modal(`${battleHTML(res.report)}<div class="actions">${game.over ? '<button class="primary" data-act="gameover">Continue</button>'
@@ -635,10 +659,12 @@ function onClick(e) {
   const el = e.target.closest('[data-act],[data-region]');
   if (!el) return;
   const act = el.dataset.act;
-  sound.sfx({ tab: 'page', 'guide-open': 'page', 'guide-close': 'page', 'pick-army': 'pick', 'next-army': 'pick' }[act] || 'tap');
+  // A tap on the map that picks one of your armies sounds the same as picking it from its card
+  const id = el.dataset.region, picks = !act && id && game && !targetsFor(armyById(game, ui.armyId) || {})[id] && armiesIn(game, id, game.side).length;
+  sound.sfx(picks ? 'pick' : { tab: 'page', 'guide-open': 'page', 'guide-close': 'page', 'pick-army': 'pick', 'next-army': 'pick' }[act] || 'tap');
   if (!act && el.dataset.region && game) return tapRegion(el.dataset.region);
   switch (act) {
-    case 'sound': sound.toggle(el.dataset.which); if (el.dataset.which === 'fx') sound.sfx('pick'); el.parentElement.outerHTML = soundButtons(); return;
+    case 'sound': sound.toggle(el.dataset.which); if (el.dataset.which === 'fx') sound.sfx('pick'); syncSoundButtons(); return;
     case 'pick-side': ui.startSide = el.dataset.side; return render();
     case 'pick-diff': ui.startDiff = el.dataset.diff; return render();
     case 'score': return modal(`${scoreHTML()}<p class="muted">Green: better for your side than history. Red: worse.</p><div class="actions"><button class="primary" data-act="close">Close</button></div>`);
@@ -669,7 +695,7 @@ function onClick(e) {
       const a = ready[(i + 1) % ready.length]; ui.armyId = a.id; ui.region = a.region; return render();
     }
     case 'welcome-done': try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) { /* private mode */ } closeModal(); if (ui.welcomeAgain) { ui.welcomeAgain = false; return; } return showSeasonReport();
-    case 'mission': { tutRestart(); ui.undo = []; ui.showEnemy = false; game = createGame({ mission: el.dataset.id, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome(); }
+    case 'mission': { queue.cancel(); tutRestart(); ui.undo = []; ui.showEnemy = false; game = createGame({ mission: el.dataset.id, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome(); }
     case 'tut-set': setTut(el.dataset.on === '1' ? 0 : null); ui.tutTurn = undefined; return render();
     case 'tut-toggle': setTut(tutStep() !== null ? null : 0); ui.tutTurn = undefined; ui.tutRecruited = false; closeModal(); return render();
     case 'tut-off': setTut(null); toast('Tutorial off. Turn it back on from the Menu.'); return render();
@@ -677,15 +703,15 @@ function onClick(e) {
     case 'pick-year': ui.startYear = +el.dataset.year; return render();
     case 'achievements': return modal(`<h2>Achievements</h2><p class="muted">Earned at the end of a war, kept on this phone. ${achieved().length} of ${ACHIEVEMENTS.length}.</p>${achievementsHTML()}<div class="actions"><button class="primary" data-act="close">Close</button></div>`);
     case 'pick-fog': ui.startFog = el.dataset.fog === '1'; return render();
-    case 'new': tutRestart(); ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog, start: ui.startYear }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome();
-    case 'continue': ui.undo = []; game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
-    case 'quit': closeModal(); game = null; return render();
+    case 'new': queue.cancel(); tutRestart(); ui.undo = []; ui.showEnemy = false; game = createGame({ side: ui.startSide, difficulty: ui.startDiff, seed: Date.now(), fog: ui.startFog, start: ui.startYear }); ui.tab = 'map'; save(); render(); return welcomed() ? showSeasonReport() : showWelcome();
+    case 'continue': queue.cancel(); ui.undo = []; game = load(); ui.tab = 'map'; render(); if (game.over) showGameOver(); else if (pendingEvent(game)) showEventChoice(); return;
+    case 'quit': queue.cancel(); closeModal(); game = null; return render();
     case 'tab': ui.tab = el.dataset.tab; ui.guideFrom = null; window.scrollTo(0, 0); return render();
     case 'end': return endSeason();
     case 'end-confirm': closeModal(); ui.confirmEnd = true; endSeason(); ui.confirmEnd = false; return;
     case 'close': closeModal(); if (game && pendingEvent(game)) showEventChoice(); return;
     case 'gameover': return showGameOver();
-    case 'choose': { const r = chooseEvent(game, +el.dataset.i); if (!r.ok) return toast(r.error); save(); closeModal(); render(); return showSeasonReport(); }
+    case 'choose': { const r = chooseEvent(game, +el.dataset.i); if (!r.ok) return toast(r.error); save(); closeModal(); render(); return showSeasonReport(true); }
     case 'pick-army': { const a = armyById(game, +el.dataset.id); if (a && a.side === game.side) { ui.armyId = a.id; ui.region = a.region; render(); } return; }
     case 'goto': ui.tab = 'map'; tapRegion(el.dataset.region); return;
     case 'attack': { closeModal(); const a = armyById(game, ui.armyId); if (a) doAct(() => moveArmy(game, a.id, el.dataset.to, { plan: el.dataset.plan })); return; }
