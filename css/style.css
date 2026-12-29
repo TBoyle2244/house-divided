@@ -162,7 +162,7 @@ table.score tr.bad td:nth-child(2) { color: var(--red); font-weight: 600; }
 .orders .small { white-space: nowrap; }
 ol.steps { padding-left: 20px; margin: 8px 0; } ol.steps li { margin: 6px 0; line-height: 1.4; }
 .menu-btn { margin-left: 8px; background: none; border: 1px solid currentColor; color: inherit; border-radius: 12px; padding: 1px 10px; font-size: 13px; }
-.menu { display: flex; flex-direction: column; gap: 8px; } .menu button { text-align: left; padding: 12px; }
+.menu { display: flex; flex-direction: column; gap: 8px; } .menu button { text-align: left; padding: 12px; } .menu .seg button { text-align: center; } .seg button + button { border-left: 1px solid var(--muted, #8a7a60); }
 .start-help { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
 .toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 details.faq { border-bottom: 1px solid var(--line); padding: 8px 0; } details.faq summary { font-weight: 600; cursor: pointer; } details.faq div { margin-top: 6px; }

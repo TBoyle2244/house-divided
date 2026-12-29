@@ -144,9 +144,10 @@ export const FAQ = [
   ['Can I start later in the war?', 'Yes. On the start screen, pick 1862, 1863 or 1864 under "Start in". See "Later starts".'],
   ['How do I get the newest version?', 'On the start screen, tap Check for updates next to the version number. If a newer version is out, tap Update now. Your saved war is kept.'],
   ['Is my game saved?', 'Yes, after every move, on this phone\'s browser. Continue it from the start screen.'],
+  ['How do I turn the music or sounds off?', 'Use the Music and Sound effects buttons on the start screen or in the Menu. The game remembers your choice. If you hear nothing on an iPhone, check that the silent switch on the side is off and the volume is up. Sound starts after your first tap. Battle Hymn of the Republic, Yankee Doodle and Taps are real tunes from the time; the other music was written for the game.'],
 ];
 
-export const UPDATED = '2026-12-22';
+export const UPDATED = '2026-12-29';
 export const WHATS_NEW = CHANGELOG.map(c => `${c.v}: ${c.text}`);
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
