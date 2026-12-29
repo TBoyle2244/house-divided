@@ -9,6 +9,13 @@ import { isSupplied } from './supply.js';
 
 const fail = error => ({ ok: false, error });
 
+// The armies that go when this one attacks: every army with it that can still move and is able to attack.
+export const attackGroup = (state, army) => armiesIn(state, army.region, army.side).filter(a => a.moves > 0 && !cantAttack(state, a));
+
+// Has the player moved, fought, recruited or given an order this season? (A decision card doesn't count.)
+export const hasActed = state => state.acted === state.turn
+  || armiesOf(state, state.side).some(a => a.moved || a.fought) || state.sides[state.side].orders < RULES.orders;
+
 // Move an army to a neighboring region. Into an enemy army, it attacks with every
 // friendly army in the same region that can still move.
 function moveArmy_(state, armyId, to, { together = true, plan = null } = {}) {
@@ -23,7 +30,7 @@ function moveArmy_(state, armyId, to, { together = true, plan = null } = {}) {
   if (enemies.length) {
     if (isRouted(state, army)) return fail(`${army.name} is routed after a crushing defeat and can't attack until ${seasonName(army.routed + 1)}.`);
     if (isHesitant(state, army)) return fail(`${genName(army.gen)} hesitates: ${army.name} won't attack this season. It can still move or dig in.`);
-    const group = together ? armiesIn(state, army.region, side).filter(a => a.moves > 0 && !cantAttack(state, a)) : [army];
+    const group = together ? attackGroup(state, army) : [army];
     for (const a of group) a.moves--;
     (state.moves = state.moves || []).push({ side, from: army.region, to, kind: 'attack', men: Math.round(group.reduce((t, a) => t + a.men, 0)) });
     const report = fight(state, group, to, plan || bestPlan(state, group, to));
@@ -255,14 +262,16 @@ const traced = (kind, fn) => (state, ...args) => {
   if (state.trace && kind === 'move') {
     const [armyId, to, opt = {}] = args, a = armyById(state, armyId);
     if (a && defendersAt(state, to, enemyOf(a.side)).length) {
-      const group = opt.together === false ? [a] : armiesIn(state, a.region, a.side).filter(x => x.moves > 0 && !cantAttack(state, x));
+      const group = opt.together === false ? [a] : attackGroup(state, a);
       const plan = opt.plan || bestPlan(state, group, to);
       const D = defendersAt(state, to, enemyOf(a.side));
       pre = { attack: true, plan, chance: planChance(state, group, to, plan), from: a.region, garrison: D.every(d => d.garrison) ? Math.round(D.reduce((t, d) => t + d.men, 0)) : 0 };
     } else if (a) pre = { from: a.region, take: state.owner[to] !== a.side };
   }
   if (state.trace && kind === 'rail') { const a = armyById(state, args[0]); if (a) pre = { from: a.region }; }
+  const who = kind === 'move' || kind === 'rail' ? (armyById(state, args[0]) || {}).side : args[0];
   const r = fn(state, ...args);
+  if (r.ok && who === state.side) state.acted = state.turn;
   if (r.ok && state.trace) state.trace.push({ kind, args, pre, army: r.army ? r.army.id : null });
   return r;
 };

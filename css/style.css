@@ -131,6 +131,13 @@ select { font: inherit; font-size: 15px; max-width: 100%; padding: 6px; border-r
 .plan { text-align: left; display: block; width: 100%; }
 .plan .pct { float: right; font-family: 'Oswald', sans-serif; font-size: 18px; }
 .plan small { display: block; color: var(--muted); margin-top: 2px; }
+.plan .stake { display: block; font-size: 13px; margin-top: 3px; }
+.reasons { font-size: 13px; margin: 4px 0 6px; }
+.reasons ul { margin: 2px 0; padding-left: 18px; }
+.fx { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+.fx .tag { margin-left: 0; font-size: 12px; }
+.fx-h { font-size: 12px; font-weight: bold; }
+.tag.good { background: #dde8cc; border-color: var(--green); }
 .field { position: relative; height: 92px; border: 1px solid var(--line); border-radius: 8px; background: #d9c99f; overflow: hidden; margin: 8px 0; }
 .field .rowa, .field .rowd { position: absolute; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 3px; }
 .field .rowa { bottom: 8px; } .field .rowd { top: 8px; }

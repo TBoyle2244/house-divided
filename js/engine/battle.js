@@ -3,7 +3,14 @@ import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from './rules.js';
 import { between, rand } from './rng.js';
 import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME, stepUp, freeGenerals, isAI, xpPower, xpLevel } from './state.js';
-import { capture } from './capture.js';
+import { capture, captureSwing } from './capture.js';
+
+// How a battle costs men and will. fight() and the attack sheet's preview (stakes) both read these.
+export const BATTLE = { winLoss: [0.06, 0.11], loseLoss: [0.12, 0.2], decisiveLoss: 0.08, decisive: 1.6, surrenderWill: 5 };
+export const battleSwing = size => clamp(1 + size / 8, 1, 6); // will the loser loses; the winner gains half
+const tenth = n => Math.round(n * 10) / 10;
+// Where beaten defenders can fall back to. With none, they surrender.
+const retreats = (state, region, side, foe) => neighbors(region).filter(n => state.owner[n] === foe && !armiesIn(state, n, side).length);
 
 const moraleF = m => 0.5 + m / 200;
 // Spirit in battle, with the difficulty's bonus for the player's armies (Easy).
@@ -72,6 +79,75 @@ export function bestPlan(state, attackers, region) {
   return best;
 }
 
+// What an attack puts at stake, before it is fought: men lost (yours) and will lost, as ranges.
+export function stakes(state, attackers, region, plan = 'frontal') {
+  const side = attackers[0].side, foe = enemyOf(side);
+  const defenders = defendersAt(state, region, foe);
+  const P = PLANS[plan], r = odds(state, attackers, region, plan), [lo, hi] = P.luck;
+  const worst = r * lo / hi, best = r * hi / lo; // the lowest and highest the battle ratio can come out
+  const loss = (armies, frac, mult) => armies.reduce((t, a) => t + tenth(a.men * (frac * mult)), 0);
+  const range = (always, can) => [BATTLE.loseLoss[0] + (always ? BATTLE.decisiveLoss : 0), BATTLE.loseLoss[1] + (can ? BATTLE.decisiveLoss : 0)];
+  const theirs = range(worst > BATTLE.decisive, best > BATTLE.decisive); // defender's share if you win
+  const yours = range(best < 1 / BATTLE.decisive, worst < 1 / BATTLE.decisive); // your share if you lose
+  const win = BATTLE.winLoss.map(f => tenth(loss(attackers, f, P.aLoss)));
+  const lose = yours.map(f => tenth(loss(attackers, f, P.aLoss)));
+  const skirmish = !!(defenders[0] && defenders[0].garrison);
+  const swing = (mine, f) => mine.map((n, i) => (skirmish ? 0 : battleSwing(n + loss(defenders, f[i], P.dLoss))));
+  const place = state.owner[region] === side ? null : captureSwing(state, region, side, attackers);
+  const surrender = !skirmish && !retreats(state, region, side, foe).length ? defenders.length * BATTLE.surrenderWill : 0;
+  return {
+    skirmish, win, lose, place, surrender,
+    enemyWill: swing(win, theirs).map(n => tenth(n + (place ? place.loser : 0) + surrender)), // if you win
+    yourWill: swing(lose, BATTLE.winLoss).map(tenth), // if you lose
+  };
+}
+
+// Why a battle will come out as it does: every multiplier that favoured one side, biggest first.
+// Multiplied together (and divided for the other side) they give the battle's own strength ratio.
+function reasons(state, attackers, defenders, region, plan, luckA, luckD) {
+  const side = attackers[0].side, foe = enemyOf(side);
+  const out = [];
+  const add = (k, ratio, data = {}) => {
+    if (!(ratio > 0) || Math.abs(ratio - 1) < 0.0005) return;
+    out.push({ k, side: ratio > 1 ? side : foe, f: ratio > 1 ? ratio : 1 / ratio, ...data });
+  };
+  // Each army's multipliers, taken one at a time so each one's share is exact.
+  const parts = (armies, dugIn) => {
+    const steps = [a => moraleF(spiritOf(state, a)), a => (isRouted(state, a) ? RULES.routed.power : 1),
+      a => (a.second ? 1 + RULES.second.bonus : 1), a => xpPower(a), a => (a.dug && dugIn ? RULES.dugIn : 1)];
+    const sums = [0, 0, 0, 0, 0, 0];
+    let spirit = 0;
+    for (const a of armies) {
+      let p = a.men;
+      sums[0] += p;
+      steps.forEach((f, i) => { p *= f(a); sums[i + 1] += p; });
+      spirit += spiritOf(state, a) * a.men;
+    }
+    return { men: sums[0], f: steps.map((_, i) => sums[i + 1] / sums[i]), spirit: spirit / sums[0] };
+  };
+  const A = parts(attackers, false), D = parts(defenders, plan !== 'siege');
+  // Sides are given as [the side helped, the other side] so the screen can name both numbers.
+  const both = (a, d, ratio) => (ratio > 1 ? [a, d] : [d, a]);
+  add('men', A.men / D.men, { n: both(Math.round(A.men), Math.round(D.men), A.men / D.men) });
+  add('spirit', A.f[0] / D.f[0], { n: both(Math.round(A.spirit), Math.round(D.spirit), A.f[0] / D.f[0]) });
+  add('routed', A.f[1] / D.f[1]);
+  add('second', A.f[2] / D.f[2]);
+  add('veterans', A.f[3] / D.f[3]);
+  add('dug', 1 / D.f[4]);
+  const ag = bestOf(state, attackers, 'atk'), dg = bestOf(state, defenders, 'def');
+  const ar = genRating(ag, 'atk', state), dr = genRating(dg, 'def', state), gr = star(ar) / star(dr);
+  add('general', gr, { name: genName(gr > 1 ? ag : dg), n: both(ar, dr, gr), attacking: gr > 1 });
+  add('gunboats', gunboat(state, side, region) / gunboat(state, foe, region));
+  if (isWinter(state.turn)) add('winter', RULES.winterAttack);
+  if (plan === 'flank') add('flank', flankBonus(state, attackers, defenders));
+  const fort = REGIONS[region].fort || 1;
+  add('fort', 1 / (plan === 'siege' ? 1 + (fort - 1) * RULES.siegeFort : fort), { siege: plan === 'siege' });
+  if (foe === 'CSA' && REGIONS[region].owner === 'CSA') add('home', 1 / RULES.homeGround);
+  add('edge', 1 / RULES.defenseEdge);
+  add('luck', luckA / luckD);
+  return out.sort((x, y) => y.f - x.f);
+}
+
 // Fight a battle. attackers all start in one region and attack the next one.
 export function fight(state, attackers, region, plan = 'frontal') {
   const side = attackers[0].side, foe = enemyOf(side);
@@ -79,13 +155,17 @@ export function fight(state, attackers, region, plan = 'frontal') {
   const defenders = defendersAt(state, region, foe);
   if (!planAllowed(state, defenders, region, plan)) plan = 'frontal';
   const P = PLANS[plan];
-  const A = attackPower(state, attackers, region, plan, defenders) * between(state, ...P.luck);
-  const D = defensePower(state, defenders, region, plan) * between(state, ...P.luck);
+  const chance = planChance(state, attackers, region, plan);
+  const luckA = between(state, ...P.luck);
+  const luckD = between(state, ...P.luck);
+  const why = reasons(state, attackers, defenders, region, plan, luckA, luckD); // before anything changes
+  const A = attackPower(state, attackers, region, plan, defenders) * luckA;
+  const D = defensePower(state, defenders, region, plan) * luckD;
   const ratio = A / D;
   const won = ratio > 1;
-  const decisive = ratio > 1.6 || ratio < 1 / 1.6;
-  const lossFrac = () => between(state, 0.12, 0.2) + (decisive ? 0.08 : 0);
-  const winFrac = () => between(state, 0.06, 0.11);
+  const decisive = ratio > BATTLE.decisive || ratio < 1 / BATTLE.decisive;
+  const lossFrac = () => between(state, ...BATTLE.loseLoss) + (decisive ? BATTLE.decisiveLoss : 0);
+  const winFrac = () => between(state, ...BATTLE.winLoss);
   const aFrac = (won ? winFrac() : lossFrac()) * P.aLoss;
   const dFrac = (won ? lossFrac() : winFrac()) * P.dLoss;
   let aLoss = 0, dLoss = 0;
@@ -104,7 +184,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
 
   const skirmish = !!(defenders[0] && defenders[0].garrison);
   const size = aLoss + dLoss;
-  const swing = skirmish ? 0 : clamp(1 + size / 8, 1, 6);
+  const swing = skirmish ? 0 : battleSwing(size);
   addWill(state, winSide, swing / 2);
   addWill(state, loseSide, -swing, 'battles');
   const east = ['NVA', 'FRE', 'RIC', 'SHN', 'MD', 'PHL', 'WAS', 'PEN'].includes(region);
@@ -125,7 +205,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
     turn: state.turn, region, from, name, skirmish, plan, attacker: side, winner: winSide, decisive,
     aGen: genName(bestOf(state, attackers, 'atk')), dGen: genName(bestOf(state, defenders, 'def')),
     aMen: Math.round(attackers.reduce((t, a) => t + a.men, 0) + aLoss), dMen: Math.round(defenders.reduce((t, a) => t + a.men, 0) + dLoss),
-    aLoss, dLoss, notes: [],
+    aLoss, dLoss, notes: [], why, chance,
   };
 
   // Experience: battles make veterans. A skirmish teaches the winner a little.
@@ -188,7 +268,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
   for (const a of attackers) { a.fought = true; a.moved = true; a.dug = false; }
   if (won) {
     // Defenders fall back to the friendly neighbor with the most of their own men, or surrender.
-    const back = neighbors(region).filter(n => state.owner[n] === foe && !armiesIn(state, n, side).length);
+    const back = retreats(state, region, side, foe);
     for (const d of defenders) {
       if (d.garrison) { report.notes.push(`The ${d.name} is overrun.`); continue; }
       if (back.length) {
@@ -199,7 +279,7 @@ export function fight(state, attackers, region, plan = 'frontal') {
       } else {
         report.notes.push(`${d.name} is surrounded and surrenders with ${d.men}k men.`);
         freeGenerals(state, d);
-        addWill(state, foe, -5, 'battles');
+        addWill(state, foe, -BATTLE.surrenderWill, 'battles');
         state.armies = state.armies.filter(x => x !== d);
       }
     }

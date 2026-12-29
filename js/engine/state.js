@@ -26,7 +26,7 @@ export function newGame({ side = 'USA', difficulty = 'normal', seed = Date.now()
       CSA: { ...S.CSA, orders: RULES.orders, raised: 0 },
     },
     blockade: S.blockade, recognition: S.recognition, recognized: false,
-    flags: {}, lastWin: { USA: -9, CSA: -9 },
+    flags: {}, lastWin: { USA: -9, CSA: -9 }, acted: -1, // acted: the last season the player did something
     log: [], reports: [], pending: [], over: null, history: [], moves: [], enemyMoves: [],
     later: [], mission: mission && MISSIONS[mission] ? mission : null, lastSeason: null, willAtStart: null, start: 1861, startHeld: [], taken: { USA: {}, CSA: {} },
     stats: { battles: { USA: 0, CSA: 0 }, won: { USA: 0, CSA: 0 }, lost: { USA: 0, CSA: 0 }, maxBlockade: S.blockade, willLost: { USA: {}, CSA: {} }, unpaid: { USA: 0, CSA: 0 }, falls: { USA: { empty: 0, fought: 0, keys: [] }, CSA: { empty: 0, fought: 0, keys: [] } } },

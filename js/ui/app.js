@@ -2,8 +2,10 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from '../engine/rules.js';
 import { genRating, SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf, xpLevel } from '../engine/state.js';
-import { planChance, PLANS, isRouted, isHesitant, cantAttack } from '../engine/battle.js';
-import { raidTargets, runnersPay, railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, appointSecond, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
+import { planChance, PLANS, isRouted, isHesitant, cantAttack, stakes } from '../engine/battle.js';
+import { explain } from '../engine/explain.js';
+import { previewChoice } from '../engine/preview.js';
+import { raidTargets, runnersPay, railTargets, railMove, moveArmy, attackGroup, hasActed,recruit, raiseArmy, changeGeneral, appointSecond, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
 import { createGame, endTurn, income, upkeep, recruits, pendingEvent, chooseEvent } from '../engine/turn.js';
 import { checkVictory } from '../engine/victory.js';
 import { isSupplied, suppliedSet } from '../engine/supply.js';
@@ -217,7 +219,7 @@ function targetsFor(army) {
   const t = {};
   if (!army || army.moves <= 0 || army.side !== game.side) return t;
   const foe = enemyOf(army.side);
-  const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0 && !cantAttack(game, a));
+  const group = attackGroup(game, army);
   for (const n of neighbors(army.region)) {
     if (kyClosed(n, army.side)) continue;
     if (defendersAt(game, n, foe).length && cantAttack(game, army)) continue;
@@ -411,15 +413,30 @@ function fieldHTML(r) {
   const smoke = Array.from({ length: 6 }, (_, i) => `<span class="smoke" style="left:${10 + i * 15}%;top:${35 + (i % 2) * 12}%;animation-delay:${0.3 + i * 0.15}s"></span>`).join('');
   return `<div class="field"><div class="rowd${won ? ' broke' : ''}">${blocks(r.dMen, r.dLoss, enemyOf(r.attacker))}</div>${smoke}<div class="rowa${won ? '' : ' held'}">${blocks(r.aMen, r.aLoss, r.attacker)}</div></div>`;
 }
+function reasonsHTML(r) {
+  const w = explain(r, game.side);
+  if (!w) return ''; // a report saved by an older version
+  return `<div class="reasons">${w.odds ? `<div><b>${esc(w.odds)}</b></div>` : ''}
+    <div class="muted">Why the ${SIDE_NAME[r.winner]} won:</div>
+    <ul>${w.helped.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    ${w.against ? `<div class="muted">Against them: ${esc(w.against)}</div>` : ''}</div>`;
+}
 function battleHTML(r) {
   const A = SIDE_NAME[r.attacker], D = SIDE_NAME[enemyOf(r.attacker)];
   return `<div class="battle"><div class="title">${esc(r.name)}</div>${r.plan && PLANS[r.plan] ? `<div class="muted">${A} plan: ${PLANS[r.plan].name}</div>` : ''}${fieldHTML(r)}
     <div class="win">${SIDE_NAME[r.winner]} victory${r.decisive ? ' (decisive)' : ''}</div>
+    ${reasonsHTML(r)}
     <table><tr><td></td><td><b>${A}</b> (attacking)</td><td><b>${D}</b></td></tr>
     <tr><td>Led by</td><td>${esc(r.aGen)}</td><td>${esc(r.dGen)}</td></tr>
     <tr><td>Men</td><td>${r.aMen}k</td><td>${r.dMen}k</td></tr>
     <tr><td>Losses</td><td>${r.aLoss}k</td><td>${r.dLoss}k</td></tr></table>
     ${r.notes.map(n => `<div class="muted" style="margin-top:4px">${esc(n)}</div>`).join('')}</div>`;
+}
+// A decision's immediate effects, sorted into good and bad for the player.
+function effectsHTML(p) {
+  const row = (label, cls, list) => (list.length ? `<div class="fx"><span class="fx-h">${label}</span>${list.map(x => `<span class="tag ${cls}">${esc(x.text)}</span>`).join('')}</div>` : '');
+  return `${row('Good for you:', 'good', p.effects.filter(x => x.good === true))}${row('Bad for you:', 'bad', p.effects.filter(x => x.good === false))}${row('Also:', '', p.effects.filter(x => x.good === null))}
+    ${p.effects.length ? '' : '<div class="fx"><span class="tag">Nothing changes right away</span></div>'}${p.later ? '<div class="fx"><span class="tag">Will have consequences later</span></div>' : ''}`;
 }
 function showEventChoice() {
   const e = pendingEvent(game);
@@ -429,7 +446,7 @@ function showEventChoice() {
   modal(`<div class="news"><div class="date">${e.date}</div><h2>${e.title}</h2><p>${e.text}</p></div>
     ${adv ? `<h3>Your advisors disagree</h3>${adv}` : ''}
     <h3>Your decision</h3>
-    ${e.options.map((o, i) => `<div class="card"><button class="primary" data-act="choose" data-i="${i}" style="width:100%">${o.label}</button><div class="muted" style="margin-top:4px">${o.text}</div></div>`).join('')}
+    ${e.options.map((o, i) => `<div class="card"><button class="primary" data-act="choose" data-i="${i}" style="width:100%">${o.label}</button><div class="muted" style="margin-top:4px">${o.text}</div>${effectsHTML(previewChoice(game, i))}</div>`).join('')}
     ${e.options.some(o => o.later) ? '<p class="muted">Choices can come back to help or hurt you in a later season.</p>' : ''}`);
   return true;
 }
@@ -520,7 +537,7 @@ function doSuggested(list) {
     const before = serialize(game);
     const res = doSuggestion(game, s);
     if (!res.ok) { ui.sugKeep = false; ui.sug = null; ui.sugShow = false; save(); render(); toast(`Stopped: ${res.error} Tap Suggest moves for a fresh plan.`); return; }
-    if (res.report) { ui.undo = []; ui.sugKeep = false; ui.sug = null; ui.sugShow = false; afterAction(res); return; }
+    if (res.report) { ui.undo = []; ui.sugKeep = false; ui.sug = null; ui.sugShow = false; afterAction(res, 'march', true); return; }
     ui.undo.push(before); if (ui.undo.length > 20) ui.undo.shift();
     if (game.over) break;
   }
@@ -529,16 +546,32 @@ function doSuggested(list) {
   if (!game.over) showSuggest();
 }
 function confirmAttack(army, to) {
-  const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
+  const group = attackGroup(game, army);
+  const behind = armiesIn(game, army.region, army.side).filter(a => a.moves > 0 && cantAttack(game, a));
   const foe = defendersAt(game, to, enemyOf(army.side));
-  const plans = Object.entries(PLANS).map(([id, p]) => {
-    const ch = planChance(game, group, to, id);
+  const chances = Object.keys(PLANS).map(id => planChance(game, group, to, id));
+  const top = Math.max(...chances.map(c => c ?? -1));
+  const best = Object.keys(PLANS)[chances.indexOf(top)];
+  // Ranges, said short: "3–5k", "−2 to −3"
+  const men = ([a, b]) => (Math.round(a) === Math.round(b) ? `${Math.round(a)}k` : `${Math.round(a)}–${Math.round(b)}k`);
+  const will = ([a, b]) => (a === b ? (a ? `−${a}` : 'no change') : `−${a} to −${b}`);
+  const plans = Object.entries(PLANS).map(([id, p], i) => {
+    const ch = chances[i], k = ch === null ? null : stakes(game, group, to, id);
     return `<button class="plan" data-act="attack" data-to="${to}" data-plan="${id}" ${ch === null ? 'disabled' : ''}>
-      <span class="pct">${ch === null ? 'n/a' : Math.round(ch * 100) + '%'}</span><b>${p.name}</b><small>${p.what}</small></button>`;
+      <span class="pct">${ch === null ? 'n/a' : Math.round(ch * 100) + '%'}</span><b>${p.name}</b>${id === best ? ' <span class="tag vet">Best odds</span>' : ''}<small>${p.what}</small>
+      ${k ? `<span class="stake"><b>Win:</b> you lose ${men(k.win)} men. Enemy will ${will(k.enemyWill)}.</span><span class="stake"><b>Lose:</b> you lose ${men(k.lose)} men. Your will ${will(k.yourWill)}.</span>` : ''}</button>`;
   }).join('');
-  modal(`<div class="row"><h2 class="grow">Attack ${REGIONS[to].name}</h2><button class="qbtn" data-act="guide-open" data-sec="armies">?</button></div>
+  const k = stakes(game, group, to);
+  const R = REGIONS[to], P = k.place;
+  const kind = R.capital ? 'the enemy capital' : R.key ? 'a key city' : 'ordinary land';
+  const worth = !P ? `You already hold ${R.name}: winning only drives them off.`
+    : `Taking ${R.name} (${P.liberated ? 'your own land back' : kind}): enemy will −${P.loser}, yours +${P.taker + P.bonus}${P.raider ? ' (doubled by your raider general)' : ''}.`;
+  modal(`<div class="row"><h2 class="grow">Attack ${R.name}</h2><button class="qbtn" data-act="guide-open" data-sec="armies">?</button></div>
     <p>${group.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')} against ${foe.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')}.</p>
-    <p class="muted">${group.length > 1 ? 'All your armies here that can still move attack together. ' : ''}Pick a battle plan. The % is your chance to win.</p>
+    ${behind.length ? `<p class="muted">Staying behind (routed or hesitating): ${behind.map(a => esc(a.name)).join(', ')}.</p>` : ''}
+    <p><b>${worth}</b></p>
+    <p class="muted">${k.skirmish ? 'Only a local garrison: a skirmish costs neither side will by itself.' : 'The side that loses the battle also loses will.'}${k.surrender ? ' They have nowhere to fall back: if you win they surrender.' : ''} The will shown for a win counts everything.</p>
+    <p class="muted">${group.length > 1 ? 'All your armies here that can attack go together. ' : ''}Pick a battle plan. The % is your chance to win.</p>
     <div class="plans">${plans}</div>
     <div class="actions"><button data-act="close">Cancel</button></div>`);
 }
@@ -555,7 +588,7 @@ function doAct(fn, what = 'order') {
   }
   return afterAction(res, what);
 }
-function afterAction(res, what = 'march') {
+function afterAction(res, what = 'march', suggested = false) {
   if (!res.ok) { toast(res.error); return; }
   if (res.report) battleSound(res.report); else sound.sfx(what);
   if (res.msg) toast(res.msg);
@@ -563,7 +596,9 @@ function afterAction(res, what = 'march') {
   checkVictory(game);
   save();
   render();
-  if (res.report) modal(`${battleHTML(res.report)}<div class="actions"><button class="primary" data-act="${game.over ? 'gameover' : 'close'}">Continue</button></div>`);
+  if (res.report) modal(`${battleHTML(res.report)}<div class="actions">${game.over ? '<button class="primary" data-act="gameover">Continue</button>'
+    : suggested ? '<button data-act="close">Continue</button><button class="primary" data-act="suggest">Next suggestion</button>'
+      : '<button class="primary" data-act="close">Continue</button>'}</div>`);
   else if (game.over) showGameOver();
 }
 function tapRegion(id) {
@@ -586,22 +621,14 @@ function endSeason() {
   const go = () => { closeModal(); ui.sug = null; ui.sugShow = false; endTurn(game); ui.armyId = null; ui.region = null; ui.undo = []; ui.showEnemy = true; ui.replay = false; save(); render(); showSeasonReport(); };
   const B = budget(game, game.side);
   const open = dangers(game, game.side).filter(d => !d.def);
-  if (open.length && !ui.confirmEnd) {
-    modal(`<h2>${esc(REGIONS[open[0].id].name)} has no army</h2><p>About ${Math.round(open[0].threat)}k enemy men are next door${open.length > 1 ? `, and ${open.slice(1).map(d => esc(REGIONS[d.id].name)).join(', ')} ${open.length > 2 ? 'are' : 'is'} empty too` : ''}. The local garrison alone can't stop them, and losing a key city costs at least ${RULES.capture.key} will (the capital ${RULES.capture.capital}).</p><p class="muted">Move an army in this season and it digs in next season.</p>
-      <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season anyway</button></div>`);
-    return;
-  }
-  if (B.next < 0 && !ui.confirmEnd) {
-    modal(`<h2>You can't pay your soldiers</h2><p>Next season you'll have ${money(B.money + B.income)} and owe ${money(B.pay)} in army pay. Unpaid, your will drops ${RULES.unpaid.will} and every army's spirit drops ${RULES.unpaid.morale}.</p><p class="muted">${game.side === 'CSA' ? 'Blockade runners or printing money (Government tab) can cover it. ' : ''}It happens again every season until income catches up, so stop recruiting.</p>
-      <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season anyway</button></div>`);
-    return;
-  }
-  if (left && !ui.confirmEnd) {
-    modal(`<h2>End ${seasonName(game.turn)}?</h2><p>${left} of your armies haven't moved. Armies that stay put dig in (+${Math.round((RULES.dugIn - 1) * 100)}% defense) and rest.</p>
-      <div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">End season</button></div>`);
-    return;
-  }
-  go();
+  const idle = left && !hasActed(game);
+  if (ui.confirmEnd || !(open.length || B.next < 0 || idle)) return go();
+  // Every warning goes on one sheet, so one tap confirms them all.
+  const warnings = [];
+  if (open.length) warnings.push(`<h2>${esc(REGIONS[open[0].id].name)} has no army</h2><p>About ${Math.round(open[0].threat)}k enemy men are next door${open.length > 1 ? `, and ${open.slice(1).map(d => esc(REGIONS[d.id].name)).join(', ')} ${open.length > 2 ? 'are' : 'is'} empty too` : ''}. The local garrison alone can't stop them, and losing a key city costs at least ${RULES.capture.key} will (the capital ${RULES.capture.capital}).</p><p class="muted">Move an army in this season and it digs in next season.</p>`);
+  if (B.next < 0) warnings.push(`<h2>You can't pay your soldiers</h2><p>Next season you'll have ${money(B.money + B.income)} and owe ${money(B.pay)} in army pay. Unpaid, your will drops ${RULES.unpaid.will} and every army's spirit drops ${RULES.unpaid.morale}.</p><p class="muted">${game.side === 'CSA' ? 'Blockade runners or printing money (Government tab) can cover it. ' : ''}It happens again every season until income catches up, so stop recruiting.</p>`);
+  if (idle) warnings.push(`${warnings.length ? '<h3>Nothing done yet</h3>' : `<h2>End ${seasonName(game.turn)}?</h2>`}<p>You haven't done anything this season, and ${left} of your armies can still move. Armies that stay put dig in (+${Math.round((RULES.dugIn - 1) * 100)}% defense) and rest.</p>`);
+  modal(`${warnings.join('')}<div class="actions"><button data-act="close">Back</button><button class="primary" data-act="end-confirm">${open.length || B.next < 0 ? 'End season anyway' : 'End season'}</button></div>`);
 }
 
 function onClick(e) {
