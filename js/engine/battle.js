@@ -2,7 +2,7 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from './rules.js';
 import { between, rand } from './rng.js';
-import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME, stepUp, freeGenerals, isAI } from './state.js';
+import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME, stepUp, freeGenerals, isAI, xpPower, xpLevel } from './state.js';
 import { capture } from './capture.js';
 
 const moraleF = m => 0.5 + m / 200;
@@ -30,7 +30,10 @@ function flankBonus(state, attackers, defenders) {
 }
 
 export const isRouted = (state, a) => (a.routed || -1) >= state.turn;
-const routedF = (state, a) => (isRouted(state, a) ? RULES.routed.power : 1) * (a.second ? 1 + RULES.second.bonus : 1);
+// A cautious general (slow in GENERALS) sometimes hesitates: his army won't attack this season.
+export const isHesitant = (state, a) => a.hesitant === state.turn;
+export const cantAttack = (state, a) => isRouted(state, a) || isHesitant(state, a);
+const routedF = (state, a) => (isRouted(state, a) ? RULES.routed.power : 1) * (a.second ? 1 + RULES.second.bonus : 1) * xpPower(a);
 // Strength before luck, so the game (and the computer) can show odds.
 export function attackPower(state, attackers, region, plan = 'frontal', defenders = null) {
   if (!attackers.length) return 0;
@@ -125,6 +128,13 @@ export function fight(state, attackers, region, plan = 'frontal') {
     aLoss, dLoss, notes: [],
   };
 
+  // Experience: battles make veterans. A skirmish teaches the winner a little.
+  for (const a of [...attackers, ...defenders]) {
+    if (a.garrison) continue;
+    const was = xpLevel(a), win = winners.includes(a);
+    a.xp = Math.min(100, (a.xp || 0) + (skirmish ? (win ? RULES.xp.skirmish : 0) : win ? RULES.xp.win : RULES.xp.loss));
+    if (xpLevel(a) !== was) report.notes.push(`${a.name} is now ${xpLevel(a)}: it fights ${Math.round((xpPower(a) - 1) * 100)}% harder.`);
+  }
   for (const a of routed) report.notes.push(`${a.name} is routed: it can't attack and fights at ${Math.round(RULES.routed.power * 100)}% until the end of ${seasonName(a.routed)}.`);
   // Real deaths: a general fighting in the season he really died meets the same fate.
   // Otherwise, in a real battle, any general can be wounded or killed.

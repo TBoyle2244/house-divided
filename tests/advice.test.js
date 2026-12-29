@@ -38,7 +38,7 @@ test('action list marks what you cannot afford', () => {
 });
 
 test('unpaid seasons and will losses are tracked, and the end screen explains them', () => {
-  const g = createGame({ side: 'CSA', seed: 6 });
+  const g = createGame({ side: 'CSA', seed: 7 });
   while (!g.over) {
     while (g.pending.length) chooseEvent(g, 0);
     for (let k = 0; k < 6; k++) { const a = armiesOf(g, 'CSA')[k % armiesOf(g, 'CSA').length]; if (a) recruit(g, 'CSA', a.id); }

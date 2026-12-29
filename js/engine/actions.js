@@ -2,7 +2,7 @@ import { REGIONS, adjacent, railNeighbors, neighbors } from '../data/regions.js'
 import { GENERALS, NEW_ARMY_NAMES } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { defendersAt, movesFor, armyById, armiesIn, armiesOf, addArmy, addWill, enemyOf, pool, log, clamp, SIDE_NAME, genName, seasonName } from './state.js';
-import { fight, bestPlan, isRouted } from './battle.js';
+import { fight, bestPlan, isRouted, isHesitant, cantAttack } from './battle.js';
 import { rand } from './rng.js';
 import { capture } from './capture.js';
 import { isSupplied } from './supply.js';
@@ -22,7 +22,8 @@ export function moveArmy(state, armyId, to, { together = true, plan = null } = {
   const enemies = defendersAt(state, to, foe);
   if (enemies.length) {
     if (isRouted(state, army)) return fail(`${army.name} is routed after a crushing defeat and can't attack until ${seasonName(army.routed + 1)}.`);
-    const group = together ? armiesIn(state, army.region, side).filter(a => a.moves > 0 && !isRouted(state, a)) : [army];
+    if (isHesitant(state, army)) return fail(`${genName(army.gen)} hesitates: ${army.name} won't attack this season. It can still move or dig in.`);
+    const group = together ? armiesIn(state, army.region, side).filter(a => a.moves > 0 && !cantAttack(state, a)) : [army];
     for (const a of group) a.moves--;
     (state.moves = state.moves || []).push({ side, from: army.region, to, kind: 'attack', men: Math.round(group.reduce((t, a) => t + a.men, 0)) });
     const report = fight(state, group, to, plan || bestPlan(state, group, to));
@@ -77,6 +78,7 @@ export function recruit(state, side, armyId) {
   s.money -= R.cost; s.manpower -= R.men;
   const total = army.men + R.men;
   army.morale = Math.round((army.morale * army.men + 60 * R.men) / total);
+  army.xp = Math.round((army.xp || 0) * army.men / total); // green recruits dilute experience
   army.men = total;
   return { ok: true };
 }

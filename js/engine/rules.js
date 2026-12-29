@@ -39,6 +39,12 @@ export const RULES = {
   occupied: 0.2,             // will lost each season for every home region the enemy holds
   erode: 2,                  // a garrison on conquered land with no friendly army in or next to it loses this much (k) a season
   occupiedIncome: 0.25,      // share of a conquered region's income the new owner gets (and no recruits)
+  // Army experience (0-100). Green under veteran, then veteran, then crack. Battles teach; new recruits dilute it.
+  xp: { veteran: 30, crack: 70, win: 30, loss: 15, skirmish: 5, power: { veteran: 1.07, crack: 1.15 }, start: { 8: 30, 12: 50 } },
+  // The Mississippi: when the Union holds every river city, the Confederacy is cut in two. Arkansas, Texas and
+  // the rest of the West stop sending money and men east, and the news costs will once.
+  river: { cities: ['MEM', 'VIC', 'NOL'], west: ['ARK'], income: 3, men: 1, will: 3, unionWill: 1 },
+  slow: 0.25,                // chance each season that an army under a cautious general hesitates and won't attack
   second: { bonus: 0.05 },   // a second-in-command adds 5% to his army's strength, and takes over if the commander falls
   generals: { winsToGrow: 3, max: 5, wound: 0.06, killed: 0.02, woundSeasons: 1, politicalIdle: 0.25 },
   vision: { army: 2, cavalry: 3, region: 1 }, // how many regions away you can see enemy armies

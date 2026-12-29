@@ -2,12 +2,13 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { EVENTS } from '../data/events.js';
 import { RULES, DIFFICULTY } from './rules.js';
-import { newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME, stepUp } from './state.js';
+import { riverCut, newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME, stepUp } from './state.js';
 import { checkVictory, finalVerdict, end } from './victory.js';
 import { MISSIONS } from '../data/scenarios.js';
 import { aiTurn } from './ai.js';
 import { suppliedSet } from './supply.js';
 import { POLICIES } from './actions.js';
+import { rand } from './rng.js';
 
 // Money a side earns each season, before upkeep.
 export function income(state, side) {
@@ -15,8 +16,10 @@ export function income(state, side) {
   for (const id of regionsOf(state, side)) {
     const R = REGIONS[id];
     const share = R.owner === side ? 1 : RULES.occupiedIncome; // conquered land pays little
+    if (side === 'CSA' && cutOff(state, id)) continue; // cut off beyond the Mississippi
     n += (side === 'CSA' && R.port ? R.income * (1 - state.blockade / 100) : R.income) * share;
   }
+  if (side === 'CSA' && riverCut(state)) n -= RULES.river.income;
   if (side === 'CSA') {
     n -= RULES.baseIncome.CSA * 0.7 * (state.blockade / 100); // cotton exports run the blockade
     if (state.flags.emancipation) n *= RULES.emancipation.csaIncome;
@@ -25,10 +28,12 @@ export function income(state, side) {
   n *= isAI(state, side) ? D.ai : D.player;
   return Math.round(n);
 }
+const cutOff = (state, id) => RULES.river.west.includes(id) && riverCut(state);
 export const upkeep = (state, side) => Math.round(menOf(state, side) * RULES.upkeep[side]);
 export function recruits(state, side) {
   let n = RULES.baseMen[side];
-  for (const id of regionsOf(state, side)) if (REGIONS[id].owner === side) n += REGIONS[id].men * RULES.regionMen[side];
+  for (const id of regionsOf(state, side)) if (REGIONS[id].owner === side && !(side === 'CSA' && cutOff(state, id))) n += REGIONS[id].men * RULES.regionMen[side];
+  if (side === 'CSA' && riverCut(state)) n -= RULES.river.men;
   if (side === 'USA' && state.flags.emancipation && state.turn >= RULES.emancipation.usctFrom) n += RULES.emancipation.usct;
   if (side === 'USA' && state.flags.draft) n += RULES.draft.perSeason;
   if (side === 'CSA' && state.flags.conscription) n += RULES.conscription.perSeason;
@@ -70,7 +75,13 @@ export function beginTurn(state) {
     }
   }
   for (const s of SIDES) state.sides[s].orders = RULES.orders;
-  for (const a of state.armies) { a.moves = movesFor(a); a.fought = false; a.moved = false; }
+  for (const a of state.armies) {
+    a.moves = movesFor(a); a.fought = false; a.moved = false;
+    if (a.gen && GENERALS[a.gen].slow && rand(state) < RULES.slow) {
+      a.hesitant = state.turn;
+      if (!isAI(state, a.side)) state.news.push({ title: `${GENERALS[a.gen].name} hesitates`, text: `${GENERALS[a.gen].name} says ${a.name} isn't ready and won't attack this season. It can still move and dig in. (Cautious generals do this about one season in three.)`, side: a.side });
+    }
+  }
   for (const e of EVENTS.filter(e => e.turn === state.turn)) {
     if (e.when && !e.when(state)) continue;
     if (e.choice) {
@@ -182,6 +193,17 @@ function upkeepSide(state, side) {
   if (lost) addWill(state, side, -lost * RULES.occupied, 'occupied');
 }
 
+// Once the Union holds the whole Mississippi, the Confederacy is cut in two (see RULES.river).
+export function checkRiver(state) {
+  if (!riverCut(state) || state.flags.riverCut != null) return;
+  state.flags.riverCut = state.turn;
+  addWill(state, 'CSA', -RULES.river.will, 'river');
+  addWill(state, 'USA', RULES.river.unionWill);
+  const text = 'The Union holds the whole Mississippi, from Memphis to New Orleans. The Confederacy is cut in two: Arkansas, Texas and the West can no longer send money and men east.';
+  (state.carry = state.carry || []).push({ title: 'The Mississippi is lost', text });
+  log(state, text, 'capture');
+}
+
 // End the season: the computer moves, everyone is paid, then the calendar turns.
 export function endTurn(state) {
   if (state.over) return state;
@@ -209,6 +231,7 @@ export function endTurn(state) {
       log(state, `${REGIONS[id].name} rises up and returns to the ${SIDE_NAME[home]}.`, 'capture');
     }
   }
+  checkRiver(state);
   if (!state.recognized) state.blockade = clamp(state.blockade + RULES.blockadeDrift, 0, 95);
   state.stats.maxBlockade = Math.max(state.stats.maxBlockade || 0, state.blockade);
   if (state.turn === RULES.election.turn) election(state);
