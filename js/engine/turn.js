@@ -32,6 +32,7 @@ export function recruits(state, side) {
   if (side === 'USA' && state.flags.emancipation && state.turn >= RULES.emancipation.usctFrom) n += RULES.emancipation.usct;
   if (side === 'USA' && state.flags.draft) n += RULES.draft.perSeason;
   if (side === 'CSA' && state.flags.conscription) n += RULES.conscription.perSeason;
+  if (isAI(state, side)) n *= (DIFFICULTY[state.difficulty] || DIFFICULTY.normal).aiMen ?? 1;
   return n;
 }
 

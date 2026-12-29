@@ -1,13 +1,13 @@
-// Computer plays both sides many times. Usage: node tools/sim.mjs [games] [side]
+// Computer plays both sides many times. Usage: node tools/sim.mjs [games] [side] [easy|normal|hard]
 import { createGame, endTurn } from '../js/engine/turn.js';
 import { aiTurn } from '../js/engine/ai.js';
 import { chooseEvent } from '../js/engine/turn.js';
 import { keysHeld } from '../js/engine/state.js';
-const N = +process.argv[2] || 200, side = process.argv[3] || 'USA';
+const N = +process.argv[2] || 200, side = process.argv[3] || 'USA', difficulty = process.argv[4] || 'normal';
 const out = { USA: 0, CSA: 0 }, why = {}, ends = [];
 let lens = 0, keys = 0;
 for (let i = 0; i < N; i++) {
-  const s = createGame({ side, seed: 1000 + i });
+  const s = createGame({ side, difficulty, seed: 1000 + i });
   while (!s.over) {
     while (s.pending.length) chooseEvent(s, 0);
     aiTurn(s, side);

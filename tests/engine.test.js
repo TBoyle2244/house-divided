@@ -476,3 +476,15 @@ test('the season just ended is kept for the newspaper', () => {
   assert.ok(Array.isArray(s.lastSeason.reports));
   assert.ok(s.lastSeason.willBefore.USA > 0);
 });
+
+test('Easy: the computer recruits fewer men and your armies fight with more spirit', async () => {
+  const { recruits } = await import('../js/engine/turn.js');
+  const { attackPower } = await import('../js/engine/battle.js');
+  const n = createGame({ side: 'CSA', difficulty: 'normal', seed: 3 });
+  const e = createGame({ side: 'CSA', difficulty: 'easy', seed: 3 });
+  assert.ok(Math.abs(recruits(e, 'USA') - recruits(n, 'USA') * 0.8) < 1e-9);
+  assert.equal(recruits(e, 'CSA'), recruits(n, 'CSA'));
+  const a = n.armies.find(x => x.side === 'CSA');
+  const b = e.armies.find(x => x.id === a.id);
+  assert.ok(attackPower(e, [b], b.region) > attackPower(n, [a], a.region));
+});
