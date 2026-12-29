@@ -55,7 +55,8 @@ export const RULES = {
 };
 
 export const DIFFICULTY = {
-  easy: { label: 'Easy', player: 1.25, ai: 0.85, note: 'Your income +25%, the computer\'s -15%.' },
-  normal: { label: 'Normal', player: 1, ai: 1, note: 'Both sides play by the same numbers.' },
-  hard: { label: 'Hard', player: 0.9, ai: 1.15, note: 'Your income -10%, the computer\'s +15%.' },
+  // aiMen: the computer's new recruits each season. spirit: added to your armies' spirit in battle.
+  easy: { label: 'Easy', player: 1.25, ai: 0.85, aiMen: 0.8, spirit: 10, note: 'Your income +25%, the computer\'s -15%. The computer gets 20% fewer new soldiers, and your armies fight with +10 spirit. The best way to learn the South.' },
+  normal: { label: 'Normal', player: 1, ai: 1, aiMen: 1, spirit: 0, note: 'Both sides play by the same numbers.' },
+  hard: { label: 'Hard', player: 0.9, ai: 1.15, aiMen: 1, spirit: 0, note: 'Your income -10%, the computer\'s +15%.' },
 };

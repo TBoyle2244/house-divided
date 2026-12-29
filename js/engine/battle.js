@@ -1,11 +1,13 @@
 import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
-import { RULES } from './rules.js';
+import { RULES, DIFFICULTY } from './rules.js';
 import { between, rand } from './rng.js';
-import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME, stepUp, freeGenerals } from './state.js';
+import { defendersAt, armiesIn, genRating, genName, seasonName, enemyOf, isWinter, addWill, clamp, log , SIDE_NAME, stepUp, freeGenerals, isAI } from './state.js';
 import { capture } from './capture.js';
 
 const moraleF = m => 0.5 + m / 200;
+// Spirit in battle, with the difficulty's bonus for the player's armies (Easy).
+const spiritOf = (state, a) => Math.min(100, a.morale + (isAI(state, a.side) ? 0 : (DIFFICULTY[state.difficulty] || DIFFICULTY.normal).spirit || 0));
 const star = r => RULES.attack.base + r * RULES.attack.perStar;
 const gunboat = (state, side, region) => (side === 'USA' && state.flags.gunboats && REGIONS[region].river ? RULES.gunboats.bonus : 1);
 const bestOf = (state, armies, kind) => armies.map(a => a.gen).sort((x, y) => genRating(y, kind, state) - genRating(x, kind, state))[0] || null;
@@ -34,7 +36,7 @@ export function attackPower(state, attackers, region, plan = 'frontal', defender
   if (!attackers.length) return 0;
   const gen = bestOf(state, attackers, 'atk');
   let p = 0;
-  for (const a of attackers) p += a.men * moraleF(a.morale) * routedF(state, a);
+  for (const a of attackers) p += a.men * moraleF(spiritOf(state, a)) * routedF(state, a);
   p *= star(genRating(gen, 'atk', state)) * gunboat(state, attackers[0].side, region);
   if (isWinter(state.turn)) p *= RULES.winterAttack;
   if (plan === 'flank') p *= flankBonus(state, attackers, defenders || defendersAt(state, region, enemyOf(attackers[0].side)));
@@ -45,7 +47,7 @@ export function defensePower(state, defenders, region, plan = 'frontal') {
   const gen = bestOf(state, defenders, 'def');
   const siege = plan === 'siege';
   let p = 0;
-  for (const a of defenders) p += a.men * moraleF(a.morale) * routedF(state, a) * (a.dug && !siege ? RULES.dugIn : 1);
+  for (const a of defenders) p += a.men * moraleF(spiritOf(state, a)) * routedF(state, a) * (a.dug && !siege ? RULES.dugIn : 1);
   const home = defenders[0].side === 'CSA' && REGIONS[region].owner === 'CSA' ? RULES.homeGround : 1;
   const fort = REGIONS[region].fort || 1;
   return p * RULES.defenseEdge * star(genRating(gen, 'def', state)) * (siege ? 1 + (fort - 1) * RULES.siegeFort : fort) * home * gunboat(state, defenders[0].side, region);

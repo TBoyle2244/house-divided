@@ -48,3 +48,11 @@ test('index.html loads this version', () => {
 test('version.json matches the game version (Check for updates reads it)', () => {
   assert.equal(JSON.parse(fs.readFileSync('version.json', 'utf8')).version, VERSION);
 });
+
+test('Easy note matches its numbers', async () => {
+  const { DIFFICULTY } = await import('../js/engine/rules.js');
+  const e = DIFFICULTY.easy;
+  assert.ok(e.note.includes(`${Math.round((1 - e.aiMen) * 100)}% fewer new soldiers`));
+  assert.ok(e.note.includes(`+${e.spirit} spirit`));
+  assert.ok(e.note.includes(`+${Math.round((e.player - 1) * 100)}%`));
+});
