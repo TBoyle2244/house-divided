@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 export const CHANGELOG = [
+  { v: '0.14.0', date: '2026-12-28', text: 'New Suggest moves button (Map and Plan tabs): see what the computer would do in your seat this season, with the odds of each attack. Do one step, do them all, or see them as gold arrows on the map. It only sees what you see.' },
   { v: '0.13.0', date: '2026-12-28', text: 'Veteran armies: battles turn green armies veteran (+7%) and then crack (+15%). Cautious generals (McClellan, Buell, Halleck, Rosecrans, Meade, Joseph E. Johnston) sometimes hesitate and won\'t attack that season. Lose Memphis, Vicksburg and New Orleans and the Confederacy is cut in two: the West stops sending money and men east.' },
   { v: '0.12.3', date: '2026-12-28', text: 'Easy now works like other Civil War games: besides the money, the computer gets 20% fewer new soldiers and your armies fight with +10 spirit. Normal is unchanged. Easy is the best way to learn the South.' },
   { v: '0.12.2', date: '2026-12-27', text: 'The end screen names the biggest reasons you lost, up to three, from the war you just played: cities that fell with no army inside, too few battles, costly decisions, printing money. End season warns you when a key city has no army and the enemy is next door.' },
