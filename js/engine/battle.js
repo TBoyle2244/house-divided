@@ -39,7 +39,9 @@ function flankBonus(state, attackers, defenders) {
 export const isRouted = (state, a) => (a.routed || -1) >= state.turn;
 // A cautious general (slow in GENERALS) sometimes hesitates: his army won't attack this season.
 export const isHesitant = (state, a) => a.hesitant === state.turn;
-export const cantAttack = (state, a) => isRouted(state, a) || isHesitant(state, a);
+// Veterans who signed again are home on leave for the season (see RULES.veterans).
+export const isOnLeave = (state, a) => a.furlough === state.turn;
+export const cantAttack = (state, a) => isRouted(state, a) || isHesitant(state, a) || isOnLeave(state, a);
 const routedF = (state, a) => (isRouted(state, a) ? RULES.routed.power : 1) * (a.second ? 1 + RULES.second.bonus : 1) * xpPower(a);
 // Strength before luck, so the game (and the computer) can show odds.
 export function attackPower(state, attackers, region, plan = 'frontal', defenders = null) {

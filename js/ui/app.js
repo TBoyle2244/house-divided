@@ -2,7 +2,7 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from '../engine/rules.js';
 import { genRating, SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf, xpLevel } from '../engine/state.js';
-import { planChance, PLANS, isRouted, isHesitant, cantAttack, stakes } from '../engine/battle.js';
+import { planChance, PLANS, isRouted, isHesitant, isOnLeave, cantAttack, stakes } from '../engine/battle.js';
 import { explain } from '../engine/explain.js';
 import { previewChoice } from '../engine/preview.js';
 import { raidTargets, runnersPay, railTargets, railMove, moveArmy, attackGroup, hasActed,recruit, raiseArmy, changeGeneral, appointSecond, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
@@ -220,8 +220,11 @@ function orderStrip() {
     const t = targetsFor(army), n = Object.keys(t).length;
     const here = armiesIn(game, army.region, game.side).filter(a => a.moves > 0).length;
     const ky = neighbors(army.region).some(r => kyClosed(r, army.side)) ? ' Kentucky is neutral and closed to Confederate armies until fall 1861, so it has no ring.' : '';
-    const routed = isRouted(game, army) ? ` It is routed after a crushing defeat, so it can't attack until ${seasonName(army.routed + 1)}.` : isHesitant(game, army) ? ` ${esc(genName(army.gen))} hesitates this season: this army won't attack, but it can move or dig in.` : '';
-    text = `<b>${esc(army.name)}</b> (${Math.round(army.men)}k) is picked.${routed} ${n ? 'Tap a gold ring to move there, or a ring with a % to attack.' : 'It has nowhere to go from here.'}${ky}${here > 1 ? ` You have ${here} armies here: an attack uses all of them, a move takes only this one.` : ''} Not moving is fine: it digs in.`;
+    const routed = isRouted(game, army) ? ` It is routed after a crushing defeat, so it can't attack until ${seasonName(army.routed + 1)}.` : isOnLeave(game, army) ? ` Its veterans are home on leave until next season: this army won't attack, but it can move or dig in.` : isHesitant(game, army) ? ` ${esc(genName(army.gen))} hesitates this season: this army won't attack, but it can move or dig in.` : '';
+    // Only talk about attacking if the picked army can, and count just the armies that would go with it.
+    const stuck = cantAttack(game, army), going = attackGroup(game, army).length;
+    const uses = stuck ? '' : `an attack uses ${going === here ? 'all of them' : going > 1 ? `the ${going} that can attack` : 'only this one'}, `;
+    text = `<b>${esc(army.name)}</b> (${Math.round(army.men)}k) is picked.${routed} ${n ? `Tap a gold ring to move there${stuck ? '' : ', or a ring with a % to attack'}.` : 'It has nowhere to go from here.'}${ky}${here > 1 ? ` You have ${here} armies here: ${uses}a move takes only this one.` : ''} Not moving is fine: it digs in.`;
   } else {
     text = `<b>${esc(army.name)}</b> has already moved this season. Every army moves once a season${GENERALS[army.gen] && GENERALS[army.gen].trait === 'fast' ? ' (this one twice)' : ''}; it can move again next season. ${ready.length ? 'Pick another army.' : 'All your armies are done: tap End season.'}`;
   }
@@ -257,7 +260,7 @@ function armyCard(a, picked) {
     ${a.second ? `<div class="muted">Second: ${esc(genName(a.second))} · attack ${genRating(a.second, 'atk', game)} · defense ${genRating(a.second, 'def', game)} <span class="tag">+${Math.round(RULES.second.bonus * 100)}%</span></div>` : ''}
     <div class="muted">Spirit <span class="spirit"><i style="width:${a.morale}%"></i></span> ${Math.round(a.morale)}
       ${a.side === game.side ? (a.moves > 0 ? `<span class="tag">${a.moves} move${a.moves > 1 ? 's' : ''} left</span>` : '<span class="tag">done</span>') : ''}
-      ${a.dug ? '<span class="tag">dug in</span>' : ''}${isRouted(game, a) ? '<span class="tag bad">routed</span>' : ''}${a.side === game.side && isHesitant(game, a) ? '<span class="tag bad">hesitates</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
+      ${a.dug ? '<span class="tag">dug in</span>' : ''}${isRouted(game, a) ? '<span class="tag bad">routed</span>' : ''}${a.side !== game.side ? '' : isOnLeave(game, a) ? '<span class="tag bad">on leave</span>' : isHesitant(game, a) ? '<span class="tag bad">hesitates</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
   </div>`;
 }
 function regionPanel() {
@@ -591,7 +594,7 @@ function confirmAttack(army, to) {
     : `Taking ${R.name} (${P.liberated ? 'your own land back' : kind}): enemy will −${P.loser}, yours +${P.taker + P.bonus}${P.raider ? ' (doubled by your raider general)' : ''}.`;
   modal(`<div class="row"><h2 class="grow">Attack ${R.name}</h2><button class="qbtn" data-act="guide-open" data-sec="armies">?</button></div>
     <p>${group.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')} against ${foe.map(a => `${esc(a.name)} (${Math.round(a.men)}k)`).join(' and ')}.</p>
-    ${behind.length ? `<p class="muted">Staying behind (routed or hesitating): ${behind.map(a => esc(a.name)).join(', ')}.</p>` : ''}
+    ${behind.length ? `<p class="muted">Staying behind: ${behind.map(a => `${esc(a.name)} (${isRouted(game, a) ? 'routed' : isOnLeave(game, a) ? 'on leave' : 'hesitating'})`).join(', ')}.</p>` : ''}
     <p><b>${worth}</b></p>
     <p class="muted">${k.skirmish ? 'Only a local garrison: a skirmish costs neither side will by itself.' : 'The side that loses the battle also loses will.'}${k.surrender ? ' They have nowhere to fall back: if you win they surrender.' : ''} The will shown for a win counts everything.</p>
     <p class="muted">${group.length > 1 ? 'All your armies here that can attack go together. ' : ''}Pick a battle plan. The % is your chance to win.</p>

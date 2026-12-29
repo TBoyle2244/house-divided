@@ -2,7 +2,7 @@ import { REGIONS, adjacent, railNeighbors, neighbors } from '../data/regions.js'
 import { GENERALS, NEW_ARMY_NAMES } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { defendersAt, movesFor, armyById, armiesIn, armiesOf, addArmy, addWill, enemyOf, pool, log, clamp, SIDE_NAME, genName, seasonName } from './state.js';
-import { fight, bestPlan, isRouted, isHesitant, cantAttack, planChance } from './battle.js';
+import { fight, bestPlan, isRouted, isHesitant, isOnLeave, cantAttack, planChance } from './battle.js';
 import { rand } from './rng.js';
 import { capture } from './capture.js';
 import { isSupplied } from './supply.js';
@@ -29,6 +29,7 @@ function moveArmy_(state, armyId, to, { together = true, plan = null } = {}) {
   const enemies = defendersAt(state, to, foe);
   if (enemies.length) {
     if (isRouted(state, army)) return fail(`${army.name} is routed after a crushing defeat and can't attack until ${seasonName(army.routed + 1)}.`);
+    if (isOnLeave(state, army)) return fail(`${army.name}'s veterans are home on leave until next season, so it can't attack. It can still move or dig in.`);
     if (isHesitant(state, army)) return fail(`${genName(army.gen)} hesitates: ${army.name} won't attack this season. It can still move or dig in.`);
     const group = together ? attackGroup(state, army) : [army];
     for (const a of group) a.moves--;

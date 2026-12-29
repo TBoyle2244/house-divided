@@ -4,7 +4,10 @@
 // when(state): optional test; the event is skipped when it returns false.
 // act on an option: a real action as well as the effects. 'enact:<policy>' passes that law at no cost,
 // 'fire:<general>' removes him from command (his old army gets 'next' if that general is free),
-// 'replace:<general>:<new>' puts the new general in his place.
+// 'replace:<general>:<new>' puts the new general in his place,
+// 'veterans:bounty' pays the Union's veteran and crack armies to stay (they take leave and can't attack this season),
+// 'veterans:home' lets their three-year men go (see RULES.veterans).
+import { RULES } from '../engine/rules.js';
 
 export const EVENTS = [
   { turn: 0, title: 'Fort Sumter', date: 'April 12, 1861',
@@ -151,6 +154,13 @@ export const EVENTS = [
       { label: 'Suppress it', text: 'What really happened. Davis orders the proposal kept secret, and Cleburne is never promoted again.', effects: {} },
       { label: 'Arm enslaved men', text: 'Thousands of new soldiers, but it splits the South over the reason it went to war. (What-if)', effects: { men: { CSA: 15 }, will: { CSA: -5 }, recognition: 5 } },
     ] },
+  { turn: 11, title: 'Will the veterans stay?', date: 'Winter 1863–64', choice: 'USA',
+    when: s => s.armies.some(a => a.side === 'USA' && a.xp >= RULES.xp.veteran),
+    text: 'Many Union volunteers signed up for three years in 1861, and most of those terms run out in spring and summer 1864, just as the next campaign begins. The War Department is asking them to sign again as "Veteran Volunteers". This touches every veteran and crack Union army.',
+    options: [
+      { label: 'Offer a bounty and leave home', text: `What really happened: a federal bounty of about $400, paid in instalments, and at least 30 days at home. More than half signed again. Each veteran or crack army costs $${RULES.veterans.pay}M per 1,000 men and can't attack this winter. If money runs short, whole armies are paid, most experienced first, and the rest go home.`, act: 'veterans:bounty' },
+      { label: 'Let them go home', text: `Each veteran or crack army loses ${Math.round(RULES.veterans.leave * 100)}% of its men and drops one rank. It costs no money, and the armies can still attack. (What-if)`, act: 'veterans:home' },
+    ] },
   { turn: 13, title: 'Replace Johnston with Hood?', date: 'July 17, 1864', choice: 'CSA',
     when: s => s.gens.jejohnston && s.gens.jejohnston.status === 'army' && s.gens.hood && s.gens.hood.status === 'pool',
     text: 'Joseph E. Johnston has kept falling back, past Resaca and Kennesaw Mountain, almost to Atlanta. He has saved his army but given up north Georgia. Davis, who distrusts him, can hand the army to John Bell Hood, a fighter who has lost a leg and been badly wounded in the arm.',
@@ -257,6 +267,11 @@ const MORE = {
     advisors: [
       { who: 'Frederick Douglass', backs: 0, says: 'Black soldiers are fighting for freedom. To make peace and leave slavery standing would be a betrayal of them.' },
       { who: 'Henry Raymond, chairman of the Republican Party', backs: 1, says: 'The tide is running against us. Offer peace on reunion alone, or the voters will throw us out in November.' }],
+  },
+  'Will the veterans stay?': {
+    advisors: [
+      { who: 'A War Department officer', backs: 0, says: 'These men know how to march and fight. Raw recruits cannot replace them by spring. Pay the bounty, send them home for a while, and keep the old regiments.' },
+      { who: 'A three-year man of 1861', backs: 1, says: 'I signed for three years and I have done my share. Let the men who stayed at home take a turn.' }],
   },
   'Replace Johnston with Hood?': {
     advisors: [

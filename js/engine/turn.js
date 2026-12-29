@@ -2,7 +2,7 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { EVENTS } from '../data/events.js';
 import { RULES, DIFFICULTY } from './rules.js';
-import { riverCut, newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME, stepUp } from './state.js';
+import { riverCut, newGame, baseGarrison, armiesIn, SIDES, armiesOf, regionsOf, menOf, addWill, clamp, log, isWinter, isAI, movesFor, seasonName, SIDE_NAME, stepUp, xpLevel } from './state.js';
 import { checkVictory, finalVerdict, end } from './victory.js';
 import { MISSIONS } from '../data/scenarios.js';
 import { aiTurn } from './ai.js';
@@ -118,6 +118,7 @@ export function applyOption(state, o) {
     if (there) there.men += n; else if (state.owner[b] === led.side) state.garrison[b] = (state.garrison[b] || 0) + n;
   }
   if (kind === 'enact' && POLICIES[a] && !state.flags[a]) POLICIES[a].run(state);
+  if (kind === 'veterans') veterans(state, a === 'bounty');
   if (kind === 'fire' || kind === 'replace') {
     const army = state.armies.find(x => x.gen === a);
     state.gens[a].status = 'retired'; // removed from command for good, as really happened
@@ -129,6 +130,26 @@ export function applyOption(state, o) {
       else stepUp(state, army);
     }
   }
+}
+
+// The three-year men of 1861 in the Union's veteran and crack armies. With a bounty, whole armies are paid,
+// most experienced first, while the money lasts; they take leave. Everyone else goes home.
+function veterans(state, bounty) {
+  const R = RULES.veterans, union = state.sides.USA;
+  const due = armiesOf(state, 'USA').filter(a => xpLevel(a) !== 'green').sort((a, b) => b.xp - a.xp);
+  let left = union.money, paid = false;
+  for (const a of due) {
+    const cost = a.men * R.pay;
+    if (bounty && cost <= left + 1e-9) {
+      left -= cost;
+      paid = true;
+      a.furlough = state.turn;
+    } else {
+      a.men = Math.round(a.men * (1 - R.leave) * 10) / 10;
+      a.xp = Math.max(0, a.xp - R.xp);
+    }
+  }
+  if (paid) union.money = Math.max(0, Math.floor(left + 1e-9)); // the treasury counts whole millions
 }
 
 export function pendingEvent(state) {

@@ -5,7 +5,7 @@ import { REGIONS, KEYS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { SIDE_NAME, enemyOf, seasonName, armiesOf, armiesIn, defendersAt, keysHeld, regionsOf, pool, isAI, genRating, genName } from './state.js';
 import { income, upkeep } from './turn.js';
-import { planChance, PLANS, isRouted } from './battle.js';
+import { planChance, PLANS, cantAttack } from './battle.js';
 import { POLICIES, policyStatus, runnersPay } from './actions.js';
 import { isSupplied } from './supply.js';
 import { visibleSet } from './vision.js';
@@ -152,8 +152,8 @@ export function seasonPlan(state, side) {
   // Good attacks.
   const best = [];
   for (const a of mine) {
-    if (a.moves <= 0 || isRouted(state, a)) continue;
-    const group = armiesIn(state, a.region, side).filter(x => x.moves > 0);
+    if (a.moves <= 0 || cantAttack(state, a)) continue;
+    const group = armiesIn(state, a.region, side).filter(x => x.moves > 0 && !cantAttack(state, x));
     for (const n of neighbors(a.region)) {
       if (V && !V.has(n)) continue;
       if (!armiesIn(state, n, foe).length) continue; // only real armies, not local garrisons

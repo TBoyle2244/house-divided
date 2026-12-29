@@ -12,7 +12,8 @@ test('guide numbers match the rules', () => {
   for (const s of [`$${RULES.recruit.cost} million`, `${RULES.recruit.men}k`, `$${RULES.raise.cost} million`, `${RULES.maxMen}k`, `${RULES.maxArmies} armies`,
     `${RULES.orders} government orders`, `$${RULES.upkeep.USA} million`, `$${RULES.upkeep.CSA} million`, `${Math.round(RULES.regionMen.CSA * 100)}%`, `${RULES.garrison.north}k`, `${RULES.garrison.capital}k`, `${RULES.occupy.normal}k`, `under ${RULES.election.need}`,
     `${RULES.keysToWin} of the 7`, `${Math.round(RULES.winterAttack * 100)}%`, `+${Math.round((RULES.dugIn - 1) * 100)}%`, `${RULES.generals.politicalIdle} will`, `${Math.round(RULES.generals.wound * 100)}% chance`, `${Math.round(RULES.routed.power * 100)}%`, `$${RULES.runners.base} million`, `${Math.round(RULES.raid.chance * 100)}% chance`, `will drops ${RULES.unpaid.will}`, `loses ${RULES.unpaid.morale} spirit`, `${RULES.orders} government orders`, `${Math.round(RULES.second.bonus * 100)}% stronger`,
-    `${Math.round((RULES.xp.power.veteran - 1) * 100)}% harder`, `${Math.round((RULES.xp.power.crack - 1) * 100)}% harder`, `adds ${RULES.xp.win} experience`, `${Math.round(RULES.slow * 100)}% chance an army`, `$${RULES.river.income} million and ${RULES.river.men}k men`, `${RULES.river.will} will once`]) {
+    `${Math.round((RULES.xp.power.veteran - 1) * 100)}% harder`, `${Math.round((RULES.xp.power.crack - 1) * 100)}% harder`, `adds ${RULES.xp.win} experience`, `${Math.round(RULES.slow * 100)}% chance an army`, `$${RULES.river.income} million and ${RULES.river.men}k men`, `${RULES.river.will} will once`,
+    `$${RULES.veterans.pay} million per 1,000 men`, `loses ${Math.round(RULES.veterans.leave * 100)}% of its men`, `${RULES.veterans.xp} experience`]) {
     assert.ok(text.includes(s), `guide should mention ${s}`);
   }
 });

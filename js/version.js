@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.15.3';
+export const VERSION = '0.15.4';
 export const CHANGELOG = [
+  { v: '0.15.4', date: '2026-12-29', text: 'New Union decision in winter 1863–64: pay your veterans a bounty and send them home on leave, or let them go and watch your best armies shrink and lose a rank.' },
   { v: '0.15.3', date: '2026-12-29', text: 'Music and sound effects switches are now easy to reach at the top of the screen, and the war sounds fuller, with distant guns, news by telegraph, lighter skirmishes and a proper call when the war ends.' },
   { v: '0.15.2', date: '2026-12-29', text: 'Battles now tell you why they were won or lost, attacks and big decisions show what they will cost before you choose, and each season takes fewer taps.' },
   { v: '0.15.1', date: '2026-12-29', text: 'The history has been checked and corrected: armies and commanders are closer to where they really were, three real generals join the war, and several events and the end screen tell the story more accurately.' },

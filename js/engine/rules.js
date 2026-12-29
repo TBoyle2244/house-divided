@@ -41,6 +41,9 @@ export const RULES = {
   occupiedIncome: 0.25,      // share of a conquered region's income the new owner gets (and no recruits)
   // Army experience (0-100). Green under veteran, then veteran, then crack. Battles teach; new recruits dilute it.
   xp: { veteran: 30, crack: 70, win: 30, loss: 15, skirmish: 5, power: { veteran: 1.07, crack: 1.15 }, start: { 8: 30, 12: 50 } },
+  // Winter 1863-64: the three-year men of 1861. pay: $ millions per 1,000 men to keep a veteran army (it takes leave).
+  // leave: share of its men lost if it goes home instead. xp: experience it loses (40 is one rank).
+  veterans: { pay: 0.4, leave: 0.15, xp: 40 },
   // The Mississippi: when the Union holds every river city, the Confederacy is cut in two. Arkansas, Texas and
   // the rest of the West stop sending money and men east, and the news costs will once.
   river: { cities: ['MEM', 'VIC', 'NOL'], west: ['ARK'], income: 3, men: 1, will: 3, unionWill: 1 },

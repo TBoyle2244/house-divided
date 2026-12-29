@@ -377,8 +377,9 @@ test('big decisions can pass a law or change a commander', async () => {
   for (const e of EVENTS.filter(e => e.choice)) for (const o of e.options) {
     if (!o.act) continue;
     const [kind, a, b] = o.act.split(':');
-    assert.ok(['enact', 'fire', 'replace', 'march', 'reinforce'].includes(kind), o.act);
-    if (kind !== 'enact') assert.ok(s.gens[a], a);
+    assert.ok(['enact', 'fire', 'replace', 'march', 'reinforce', 'veterans'].includes(kind), o.act);
+    if (kind === 'veterans') assert.ok(['bounty', 'home'].includes(a), o.act);
+    else if (kind !== 'enact') assert.ok(s.gens[a], a);
     if (kind === 'fire' || kind === 'replace') { if (b) assert.ok(s.gens[b], b); }
   }
   // the real choice is always first; the others are labeled What-if

@@ -3,7 +3,8 @@
 import { REGIONS } from '../data/regions.js';
 import { RULES } from './rules.js';
 import { chooseEvent, pendingEvent, income, recruits } from './turn.js';
-import { enemyOf, genName, seasonName } from './state.js';
+import { enemyOf, genName, seasonName, xpLevel } from './state.js';
+import { isOnLeave } from './battle.js';
 
 const tenth = n => Math.round(n * 10) / 10;
 const signed = (n, pre = '', post = '') => `${n > 0 ? '+' : '−'}${pre}${Math.abs(tenth(n))}${post}`;
@@ -53,6 +54,20 @@ export function previewChoice(state, i) {
     num(`${a.name} men`, b.men - a.men, mine, '', 'k');
     num(`${a.name} moves this season`, b.moves - a.moves, mine);
   }
+  // Leave and lost rank, one tag for each kind so a long list of armies stays short.
+  const groups = new Map();
+  const group = (label, a) => {
+    if (!groups.has(label)) groups.set(label, { names: [], good: a.side !== me });
+    groups.get(label).names.push(a.name);
+  };
+  for (const a of state.armies) {
+    const b = after.armies.find(x => x.id === a.id);
+    if (!b) continue;
+    if (isOnLeave(after, b) && !isOnLeave(state, a)) group('On leave, no attacks this season', a);
+    const was = xpLevel(a), is = xpLevel(b);
+    if (was !== is) group(`Drops from ${was} to ${is}`, a);
+  }
+  for (const [label, g] of groups) push(`${label}: ${g.names.join(', ')}`, g.good);
   for (const id of Object.keys(REGIONS)) num(`${REGIONS[id].name} garrison`, (after.garrison[id] || 0) - (state.garrison[id] || 0), state.owner[id] === me, '', 'k');
   return { effects, later: !!(o.later && o.later.turn > state.turn) };
 }
