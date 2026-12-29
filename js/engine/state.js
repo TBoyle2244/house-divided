@@ -59,18 +59,25 @@ function applyScenario(state, start, sc) {
     else if ((sc.retired || []).includes(id)) state.gens[id].status = 'retired';
     else if (g.from < sc.turn) state.gens[id].status = 'pool';
   }
-  for (const a of sc.armies) addArmy(state, a.side, a.name, a.region, a.men, a.gen);
+  const xp = Object.entries(RULES.xp.start).filter(([t]) => +t <= sc.turn).map(([, v]) => v).pop() || 0; // armies of a later start have seen war
+  for (const a of sc.armies) addArmy(state, a.side, a.name, a.region, a.men, a.gen).xp = a.xp ?? xp;
   state.lastWin = { USA: sc.turn - 1, CSA: sc.turn - 1 };
+  if (riverCut(state)) state.flags.riverCut = sc.turn - 1; // already cut before this start: no fresh shock
   return state;
 }
 
 export function addArmy(state, side, name, region, men, gen) {
-  const army = { id: state.nextId++, name, side, region, men, morale: 80, gen: gen || null, second: null, moves: 0, fought: false, moved: false, dug: false };
+  const army = { id: state.nextId++, name, side, region, men, morale: 80, xp: 0, gen: gen || null, second: null, moves: 0, fought: false, moved: false, dug: false };
   if (gen) state.gens[gen].status = 'army';
   state.armies.push(army);
   return army;
 }
 
+// Experience level: green, veteran or crack.
+export const xpLevel = a => (a.garrison ? null : (a.xp || 0) >= RULES.xp.crack ? 'crack' : (a.xp || 0) >= RULES.xp.veteran ? 'veteran' : 'green');
+export const xpPower = a => RULES.xp.power[xpLevel(a)] || 1;
+// The Union holds the whole Mississippi, so the Confederacy is cut in two.
+export const riverCut = state => RULES.river.cities.every(id => state.owner[id] === 'USA');
 export const armyById = (state, id) => state.armies.find(a => a.id === id);
 export const armiesIn = (state, region, side) => state.armies.filter(a => a.region === region && (!side || a.side === side));
 export const armiesOf = (state, side) => state.armies.filter(a => a.side === side);

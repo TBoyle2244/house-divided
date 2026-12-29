@@ -199,7 +199,7 @@ const WHY = {
   battles: 'lost battles', cities: 'cities and regions taken by the enemy', unpaid: 'seasons the soldiers went unpaid',
   weariness: 'war weariness (every season from 1862)', occupied: 'home regions under enemy occupation', politics: 'idle political generals',
   raids: 'Confederate cavalry raids', events: 'real events', decisions: 'your decisions and their consequences', policies: 'laws you passed',
-  printing: 'printing money', election: 'Lincoln\'s re-election',
+  printing: 'printing money', election: 'Lincoln\'s re-election', river: 'losing the Mississippi',
 };
 const FIX = {
   battles: 'Pick your battles: attack at 60% or better, and keep armies dug in where the enemy is strong. As the South, you still have to win some battles to wear Northern will down.',

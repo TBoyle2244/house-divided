@@ -1,8 +1,8 @@
 import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES, DIFFICULTY } from '../engine/rules.js';
-import { genRating, SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf } from '../engine/state.js';
-import { planChance, PLANS, isRouted } from '../engine/battle.js';
+import { genRating, SIDE_NAME, enemyOf, seasonName, armiesIn, armiesOf, armyById, defendersAt, pool, genName, menOf, keysHeld, regionsOf, xpLevel } from '../engine/state.js';
+import { planChance, PLANS, isRouted, isHesitant, cantAttack } from '../engine/battle.js';
 import { raidTargets, runnersPay, railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, appointSecond, enactPolicy, policyStatus, POLICIES } from '../engine/actions.js';
 import { createGame, endTurn, income, upkeep, recruits, pendingEvent, chooseEvent } from '../engine/turn.js';
 import { checkVictory } from '../engine/victory.js';
@@ -185,7 +185,7 @@ function orderStrip() {
     const t = targetsFor(army), n = Object.keys(t).length;
     const here = armiesIn(game, army.region, game.side).filter(a => a.moves > 0).length;
     const ky = neighbors(army.region).some(r => kyClosed(r, army.side)) ? ' Kentucky is neutral and closed to Confederate armies until fall 1861, so it has no ring.' : '';
-    const routed = isRouted(game, army) ? ` It is routed after a crushing defeat, so it can't attack until ${seasonName(army.routed + 1)}.` : '';
+    const routed = isRouted(game, army) ? ` It is routed after a crushing defeat, so it can't attack until ${seasonName(army.routed + 1)}.` : isHesitant(game, army) ? ` ${esc(genName(army.gen))} hesitates this season: this army won't attack, but it can move or dig in.` : '';
     text = `<b>${esc(army.name)}</b> (${Math.round(army.men)}k) is picked.${routed} ${n ? 'Tap a gold ring to move there, or a ring with a % to attack.' : 'It has nowhere to go from here.'}${ky}${here > 1 ? ` You have ${here} armies here: an attack uses all of them, a move takes only this one.` : ''} Not moving is fine: it digs in.`;
   } else {
     text = `<b>${esc(army.name)}</b> has already moved this season. Every army moves once a season${GENERALS[army.gen] && GENERALS[army.gen].trait === 'fast' ? ' (this one twice)' : ''}; it can move again next season. ${ready.length ? 'Pick another army.' : 'All your armies are done: tap End season.'}`;
@@ -200,10 +200,10 @@ function targetsFor(army) {
   const t = {};
   if (!army || army.moves <= 0 || army.side !== game.side) return t;
   const foe = enemyOf(army.side);
-  const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
+  const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0 && !cantAttack(game, a));
   for (const n of neighbors(army.region)) {
     if (kyClosed(n, army.side)) continue;
-    if (defendersAt(game, n, foe).length && isRouted(game, army)) continue;
+    if (defendersAt(game, n, foe).length && cantAttack(game, army)) continue;
     if (defendersAt(game, n, foe).length) t[n] = { kind: 'attack', chance: Math.max(...Object.keys(PLANS).map(p => planChance(game, group, n, p) ?? 0)) };
     else if (game.owner[n] !== army.side) t[n] = { kind: 'take' };
     else t[n] = { kind: 'move' };
@@ -214,14 +214,15 @@ function targetsFor(army) {
 function armyCard(a, picked) {
   const g = a.gen ? GENERALS[a.gen] : null;
   const cut = a.side === game.side && !isSupplied(game, a.side, a.region);
-  const trait = g && g.trait === 'political' ? '<span class="tag pol">political</span>' : g && g.trait === 'cavalry' ? '<span class="tag cav">cavalry</span>' : '';
+  const trait = g && g.trait === 'political' ? '<span class="tag pol">political</span>' : g && g.trait === 'cavalry' ? '<span class="tag cav">cavalry</span>' : ''
+  const slow = g && g.slow ? '<span class="tag">cautious</span>' : '';
   return `<div class="army ${a.side}${picked ? ' picked' : ''}" data-act="pick-army" data-id="${a.id}">
-    <div class="row"><span class="name grow">${esc(a.name)}</span><b>${Math.round(a.men)}k</b></div>
-    <div class="muted">${esc(genName(a.gen))}${g ? ` · attack ${genRating(a.gen, 'atk', game)} · defense ${genRating(a.gen, 'def', game)}` : ' · attack 1 · defense 1'} ${trait}${g && game.gens[a.gen].wins ? `<span class="tag">${game.gens[a.gen].wins} wins</span>` : ''}</div>
+    <div class="row"><span class="name grow">${esc(a.name)}</span>${xpLevel(a) !== 'green' ? `<span class="tag vet">${xpLevel(a)}</span>` : ''}<b>${Math.round(a.men)}k</b></div>
+    <div class="muted">${esc(genName(a.gen))}${g ? ` · attack ${genRating(a.gen, 'atk', game)} · defense ${genRating(a.gen, 'def', game)}` : ' · attack 1 · defense 1'} ${trait}${slow}${g && game.gens[a.gen].wins ? `<span class="tag">${game.gens[a.gen].wins} wins</span>` : ''}</div>
     ${a.second ? `<div class="muted">Second: ${esc(genName(a.second))} · attack ${genRating(a.second, 'atk', game)} · defense ${genRating(a.second, 'def', game)} <span class="tag">+${Math.round(RULES.second.bonus * 100)}%</span></div>` : ''}
     <div class="muted">Spirit <span class="spirit"><i style="width:${a.morale}%"></i></span> ${Math.round(a.morale)}
       ${a.side === game.side ? (a.moves > 0 ? `<span class="tag">${a.moves} move${a.moves > 1 ? 's' : ''} left</span>` : '<span class="tag">done</span>') : ''}
-      ${a.dug ? '<span class="tag">dug in</span>' : ''}${isRouted(game, a) ? '<span class="tag bad">routed</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
+      ${a.dug ? '<span class="tag">dug in</span>' : ''}${isRouted(game, a) ? '<span class="tag bad">routed</span>' : ''}${a.side === game.side && isHesitant(game, a) ? '<span class="tag bad">hesitates</span>' : ''}${cut ? '<span class="tag bad">cut off</span>' : ''}</div>
   </div>`;
 }
 function regionPanel() {

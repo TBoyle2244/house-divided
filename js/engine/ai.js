@@ -3,7 +3,7 @@ import { REGIONS, neighbors } from '../data/regions.js';
 import { GENERALS } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { defendersAt, armiesIn, armiesOf, enemyOf, pool, menOf, genRating } from './state.js';
-import { attackPower, defensePower, odds, bestPlan, isRouted } from './battle.js';
+import { attackPower, defensePower, odds, bestPlan, isRouted, cantAttack } from './battle.js';
 import { railTargets, railMove, moveArmy, recruit, raiseArmy, changeGeneral, appointSecond, enactPolicy, policyStatus, raidTargets } from './actions.js';
 import { checkVictory } from './victory.js';
 import { suppliedSet } from './supply.js';
@@ -108,13 +108,13 @@ function moves(state, side) {
       const stay = need(state, side, a.region) + (a.morale < 45 ? 15 : 0);
       const leaving = need(state, side, a.region, a);
       let best = null, bestScore = stay;
-      const group = armiesIn(state, a.region, side).filter(x => x.moves > 0 && !isRouted(state, x));
+      const group = armiesIn(state, a.region, side).filter(x => x.moves > 0 && !cantAttack(state, x));
       for (const n of neighbors(a.region)) {
         if (n === 'KY' && state.turn < RULES.kentuckyNeutral && state.owner.KY !== side) continue;
         let sc;
         const en = defendersAt(state, n, foe);
         if (en.length) {
-          if (isRouted(state, a) || !group.length) continue;
+          if (cantAttack(state, a) || !group.length) continue;
           const o = odds(state, group, n, bestPlan(state, group, n));
           const want = REGIONS[n].capital || REGIONS[n].key ? bar - 0.1 : bar;
           if (o < want) continue;

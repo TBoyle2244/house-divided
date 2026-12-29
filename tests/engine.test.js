@@ -488,3 +488,57 @@ test('Easy: the computer recruits fewer men and your armies fight with more spir
   const b = e.armies.find(x => x.id === a.id);
   assert.ok(attackPower(e, [b], b.region) > attackPower(n, [a], a.region));
 });
+
+test('battles make veterans; recruits dilute experience', async () => {
+  const { fight, attackPower } = await import('../js/engine/battle.js');
+  const { recruit } = await import('../js/engine/actions.js');
+  const { xpLevel } = await import('../js/engine/state.js');
+  const { RULES } = await import('../js/engine/rules.js');
+  const g = createGame({ side: 'USA', seed: 4 });
+  const a = armiesOf(g, 'USA')[0];
+  assert.equal(xpLevel(a), 'green');
+  const p0 = attackPower(g, [a], a.region);
+  a.xp = RULES.xp.veteran;
+  assert.equal(xpLevel(a), 'veteran');
+  assert.ok(Math.abs(attackPower(g, [a], a.region) / p0 - RULES.xp.power.veteran) < 1e-9);
+  const men = a.men; g.sides.USA.money = 999; g.sides.USA.manpower = 999;
+  assert.ok(recruit(g, 'USA', a.id).ok);
+  assert.equal(a.xp, Math.round(RULES.xp.veteran * men / (men + RULES.recruit.men)));
+  const later = createGame({ side: 'USA', seed: 4, start: 1863 });
+  assert.equal(xpLevel(armiesOf(later, 'USA')[0]), 'veteran');
+});
+
+test('a cautious general sometimes hesitates and his army cannot attack', async () => {
+  const { isHesitant } = await import('../js/engine/battle.js');
+  let seen = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const g = createGame({ side: 'USA', seed });
+    const mac = g.armies.find(a => a.gen === 'mcclellan');
+    if (mac && isHesitant(g, mac)) seen++;
+  }
+  assert.ok(seen > 3 && seen < 25, `McClellan hesitated in ${seen} of 39 starts`);
+  const { neighbors } = await import('../js/data/regions.js');
+  const g = createGame({ side: 'USA', seed: 1 });
+  const foe = g.armies.find(x => x.side === 'CSA');
+  const a = armiesOf(g, 'USA').find(x => x.gen);
+  a.region = neighbors(foe.region)[0]; a.hesitant = g.turn; a.moves = 1;
+  const r = moveArmy(g, a.id, foe.region);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /hesitates/);
+});
+
+test('losing the Mississippi cuts the Confederacy in two', async () => {
+  const { RULES } = await import('../js/engine/rules.js');
+  const g = createGame({ side: 'USA', seed: 2 });
+  g.owner.ARK = 'CSA';
+  const inc = income(g, 'CSA'), will = g.sides.CSA.will;
+  for (const id of RULES.river.cities) g.owner[id] = 'USA';
+  const cut = createGame({ side: 'USA', seed: 2 });
+  cut.owner.ARK = 'CSA'; for (const id of RULES.river.cities) cut.owner[id] = 'USA';
+  g.owner.MEM = 'CSA'; // one river city still open
+  assert.ok(income(cut, 'CSA') < income(g, 'CSA'));
+  const { checkRiver } = await import('../js/engine/turn.js');
+  checkRiver(g); assert.equal(g.flags.riverCut, undefined);
+  checkRiver(cut); assert.equal(cut.flags.riverCut, cut.turn);
+  assert.ok(cut.stats.willLost.CSA.river >= RULES.river.will);
+});
