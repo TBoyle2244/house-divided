@@ -2,7 +2,7 @@ import { REGIONS, adjacent, railNeighbors, neighbors } from '../data/regions.js'
 import { GENERALS, NEW_ARMY_NAMES } from '../data/generals.js';
 import { RULES } from './rules.js';
 import { defendersAt, movesFor, armyById, armiesIn, armiesOf, addArmy, addWill, enemyOf, pool, log, clamp, SIDE_NAME, genName, seasonName } from './state.js';
-import { fight, bestPlan, isRouted, isHesitant, cantAttack } from './battle.js';
+import { fight, bestPlan, isRouted, isHesitant, cantAttack, planChance } from './battle.js';
 import { rand } from './rng.js';
 import { capture } from './capture.js';
 import { isSupplied } from './supply.js';
@@ -11,7 +11,7 @@ const fail = error => ({ ok: false, error });
 
 // Move an army to a neighboring region. Into an enemy army, it attacks with every
 // friendly army in the same region that can still move.
-export function moveArmy(state, armyId, to, { together = true, plan = null } = {}) {
+function moveArmy_(state, armyId, to, { together = true, plan = null } = {}) {
   const army = armyById(state, armyId);
   if (!army) return fail('No such army.');
   if (state.over) return fail('The war is over.');
@@ -52,7 +52,7 @@ export function railTargets(state, army) {
   }
   return out;
 }
-export function railMove(state, armyId, to) {
+function railMove_(state, armyId, to) {
   const army = armyById(state, armyId);
   if (!army) return fail('No such army.');
   const s = state.sides[army.side];
@@ -67,7 +67,7 @@ export function railMove(state, armyId, to) {
   return { ok: true };
 }
 
-export function recruit(state, side, armyId) {
+function recruit_(state, side, armyId) {
   const s = state.sides[side], R = RULES.recruit;
   const army = armyById(state, armyId);
   if (!army || army.side !== side) return fail('Pick one of your armies.');
@@ -83,7 +83,7 @@ export function recruit(state, side, armyId) {
   return { ok: true };
 }
 
-export function raiseArmy(state, side, region, gen) {
+function raiseArmy_(state, side, region, gen) {
   const s = state.sides[side], R = RULES.raise;
   if (s.orders < 1) return fail('No government orders left this season.');
   if (state.owner[region] !== side) return fail('Raise armies in your own territory.');
@@ -101,7 +101,7 @@ export function raiseArmy(state, side, region, gen) {
   return { ok: true, army };
 }
 
-export function changeGeneral(state, side, armyId, gen) {
+function changeGeneral_(state, side, armyId, gen) {
   const s = state.sides[side];
   const army = armyById(state, armyId);
   if (!army || army.side !== side) return fail('Pick one of your armies.');
@@ -118,7 +118,7 @@ export function changeGeneral(state, side, armyId, gen) {
 }
 
 // A free general joins an army as second-in-command (1 order). Pass gen = null to send the second back to the pool (no order).
-export function appointSecond(state, side, armyId, gen) {
+function appointSecond_(state, side, armyId, gen) {
   const s = state.sides[side];
   const army = armyById(state, armyId);
   if (!army || army.side !== side) return fail('Pick one of your armies.');
@@ -213,7 +213,7 @@ function raid(state, region) {
   return { ok: true, msg };
 }
 
-export function enactPolicy(state, side, id, arg) {
+function enactPolicy_(state, side, id, arg) {
   const why = policyStatus(state, side, id);
   if (why) return fail(why);
   const p = POLICIES[id];
@@ -247,3 +247,29 @@ function landing(state, region) {
   capture(state, region, 'USA', [army]);
   return { ok: true, army };
 }
+
+// Every player action, recorded in state.trace when a plan is being made (see engine/suggest.js).
+// A move into enemy armies also records its odds, worked out before the battle.
+const traced = (kind, fn) => (state, ...args) => {
+  let pre = null;
+  if (state.trace && kind === 'move') {
+    const [armyId, to, opt = {}] = args, a = armyById(state, armyId);
+    if (a && defendersAt(state, to, enemyOf(a.side)).length) {
+      const group = opt.together === false ? [a] : armiesIn(state, a.region, a.side).filter(x => x.moves > 0 && !cantAttack(state, x));
+      const plan = opt.plan || bestPlan(state, group, to);
+      const D = defendersAt(state, to, enemyOf(a.side));
+      pre = { attack: true, plan, chance: planChance(state, group, to, plan), from: a.region, garrison: D.every(d => d.garrison) ? Math.round(D.reduce((t, d) => t + d.men, 0)) : 0 };
+    } else if (a) pre = { from: a.region, take: state.owner[to] !== a.side };
+  }
+  if (state.trace && kind === 'rail') { const a = armyById(state, args[0]); if (a) pre = { from: a.region }; }
+  const r = fn(state, ...args);
+  if (r.ok && state.trace) state.trace.push({ kind, args, pre, army: r.army ? r.army.id : null });
+  return r;
+};
+export const moveArmy = traced('move', moveArmy_);
+export const railMove = traced('rail', railMove_);
+export const recruit = traced('recruit', recruit_);
+export const raiseArmy = traced('raise', raiseArmy_);
+export const changeGeneral = traced('general', changeGeneral_);
+export const appointSecond = traced('second', appointSecond_);
+export const enactPolicy = traced('policy', enactPolicy_);

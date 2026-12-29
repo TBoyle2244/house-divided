@@ -119,6 +119,10 @@ select { font: inherit; font-size: 15px; max-width: 100%; padding: 6px; border-r
 .map .arrow { stroke-width: 3; opacity: .85; }
 .map .arrow.USA { stroke: #1f3a75; } .map .arrow.CSA { stroke: #9b2d20; }
 .map .arrow.byrail { stroke-dasharray: 5 3; }
+.map .arrow.SUG { stroke: #b8862b; stroke-width: 3.5; opacity: .95; }
+.obtns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.sug { margin: 6px 0 8px 18px; padding: 0; } .sug li { margin: 6px 0; } .sug li > span { display: inline; margin-right: 6px; }
+.sug li.attack { color: var(--red); } .sug li.stay { color: var(--muted, #6b5b4b); }
 .map .arrow.replay { opacity: 0; animation: arrowin .5s forwards; }
 @keyframes arrowin { from { opacity: 0; } to { opacity: .85; } }
 .banner { display: flex; gap: 8px; align-items: center; padding: 6px 12px; background: #f1d2c9; font-size: 13px; }

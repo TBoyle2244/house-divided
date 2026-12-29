@@ -14,6 +14,7 @@ import { guideHTML } from './guide.js';
 import { VERSION } from '../version.js';
 import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
+import { suggest, doSuggestion } from '../engine/suggest.js';
 import { goals, budget, willDrift, actionList, seasonPlan, warSummary, generalAdvice, TRAIT_USE, dangers } from '../engine/advice.js';
 
 const KEY = 'house-divided-save';
@@ -194,7 +195,7 @@ function orderStrip() {
   const goal = m ? `<div class="mission-goal"><b>Mission:</b> ${esc(m.goal)} <span class="muted">${m.end - game.turn + 1} season${m.end - game.turn ? 's' : ''} left, including this one.</span></div>` : '';
   const B = budget(game, game.side);
   const cash = B.next < 0 ? `<div class="mission-goal warnline" data-act="tab" data-tab="plan"><b>Money:</b> next season you can't pay your soldiers (${money(B.money + B.income)} coming, ${money(B.pay)} owed). Don't recruit. <u>See the Plan tab.</u></div>` : '';
-  return `${goal}${cash}<div class="orders"><div class="grow">${text}</div>${next}</div>`;
+  return `${goal}${cash}<div class="orders"><div class="grow">${text}</div><div class="obtns">${next}<button class="small" data-act="suggest">Suggest moves</button></div></div>`;
 }
 function targetsFor(army) {
   const t = {};
@@ -251,11 +252,13 @@ function mapTab() {
   const army = armyById(game, ui.armyId);
   const targets = targetsFor(army);
   const V0 = vis();
-  const arrows = ui.showEnemy ? (game.enemyMoves || []).filter(m => !V0 || V0.has(m.from) || V0.has(m.to)) : [];
-  const banner = ui.showEnemy && arrows.length ? `<div class="banner"><span class="grow">Arrows show the enemy's ${arrows.length} moves you saw last season (dashed: by rail).</span><button class="small" data-act="replay">Replay</button><button class="small" data-act="hide-enemy">Hide</button></div>`
+  const sug = ui.sugShow && ui.sug ? ui.sug.filter(s => s.from && s.to).map(s => ({ from: s.from, to: s.to, side: 'SUG', kind: s.kind })) : [];
+  const arrows = sug.length ? sug : ui.showEnemy ? (game.enemyMoves || []).filter(m => !V0 || V0.has(m.from) || V0.has(m.to)) : [];
+  const banner = sug.length ? `<div class="banner"><span class="grow">Gold arrows: the ${sug.length} suggested moves (dashed: by rail).</span><button class="small" data-act="suggest">List</button><button class="small" data-act="sug-hide">Hide</button></div>`
+    : ui.showEnemy && arrows.length ? `<div class="banner"><span class="grow">Arrows show the enemy's ${arrows.length} moves you saw last season (dashed: by rail).</span><button class="small" data-act="replay">Replay</button><button class="small" data-act="hide-enemy">Hide</button></div>`
     : (game.enemyMoves || []).length ? `<div class="banner" style="background:var(--paper2)"><span class="grow muted">See what the enemy did last season.</span><button class="small" data-act="show-enemy">Show enemy moves</button></div>` : '';
   const undo = ui.undo.length ? `<div class="banner" style="background:var(--paper2)"><span class="grow muted">Changed your mind?</span><button class="small" data-act="undo">Undo last action</button></div>` : '';
-  return `${banner}${orderStrip()}<div class="mapwrap">${mapSVG(game, { selected: ui.region, from: army && army.region, targets, arrows, replay: ui.replay, visible: vis() })}</div>${undo}
+  return `${banner}${orderStrip()}<div class="mapwrap">${mapSVG(game, { selected: ui.region, from: army && army.region, targets, arrows, replay: ui.replay && !sug.length, visible: sug.length ? null : vis() })}</div>${undo}
     <div class="legend"><span><i class="dot" style="background:var(--usa-l)"></i> Union</span><span><i class="dot" style="background:var(--csa-l)"></i> Confederate</span>${game.fog === false ? '' : '<span>hatched: out of sight</span>'}<span>★ capital</span><span>dashed ring: key objective</span>
       <button class="qbtn" data-act="guide-open" data-sec="map" style="color:var(--ink)">?</button></div>
     ${regionPanel()}`;
@@ -297,7 +300,7 @@ function planTab() {
   const row = x => `<tr class="${x.ok ? '' : 'no'}"><td>${esc(x.name)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ''}</td><td>${x.cost ? money(x.cost) : 'free'}</td><td>${x.order ? '1' : '0'}</td><td>${x.ok ? '<b class="pos">Yes</b>' : `<span class="neg">No</span><div class="muted">${esc(x.why)}</div>`}</td></tr>`;
   return `<div class="pad">
     <div class="row"><h2 class="grow">Your plan for ${seasonName(game.turn)}</h2><button class="qbtn" data-act="guide-open" data-sec="goal">?</button></div>
-    <h3>What to do this season</h3>
+    <div class="row"><h3 class="grow">What to do this season</h3>${game.over ? '' : '<button class="small" data-act="suggest">Suggest moves</button>'}</div>
     ${T.map(tip).join('')}
     <h3>How you win</h3>
     <p class="muted">Any one of these ends the war in your favor. The % is how close it is.</p>
@@ -482,6 +485,30 @@ function showGameOver() {
     <div class="news"><b>What really happened</b><div>Lee surrendered to Grant at Appomattox Court House on April 9, 1865. About 620,000 soldiers died, and the Thirteenth Amendment ended slavery in the United States that December.</div></div>
     <div class="actions"><button data-act="close">Look at the map</button><button class="primary" data-act="quit">Main menu</button></div>`);
 }
+function showSuggest(fresh = true) {
+  if (fresh) ui.sug = suggest(game);
+  const S = ui.sug || [];
+  const can = S.filter(s => s.steps.length);
+  modal(`<h2>Suggested moves</h2><p class="muted">What the computer would do in your seat this season. It sees only what you see, and the odds are before luck. Take any of them, all, or none.</p>
+    ${can.length ? `<ol class="sug">${S.map((s, i) => `<li class="${s.kind}"><span class="grow">${esc(s.text)}</span>${s.steps.length ? `<button class="small" data-act="sug-do" data-i="${i}">Do it</button>` : ''}</li>`).join('')}</ol>`
+      : `<p>Nothing more to do this season. ${S.filter(s => s.kind === 'stay').map(s => esc(s.text)).join(' ')} Then tap End season.</p>`}
+    <div class="actions"><button data-act="close">Close</button>${S.some(s => s.from) ? '<button data-act="sug-map">Show on map</button>' : ''}${can.length ? '<button class="primary" data-act="sug-all">Do all</button>' : ''}</div>`);
+}
+function doSuggested(list) {
+  closeModal();
+  ui.sugKeep = true;
+  for (const s of list) {
+    const before = serialize(game);
+    const res = doSuggestion(game, s);
+    if (!res.ok) { ui.sugKeep = false; ui.sug = null; ui.sugShow = false; save(); render(); toast(`Stopped: ${res.error} Tap Suggest moves for a fresh plan.`); return; }
+    if (res.report) { ui.undo = []; ui.sugKeep = false; ui.sug = null; ui.sugShow = false; afterAction(res); return; }
+    ui.undo.push(before); if (ui.undo.length > 20) ui.undo.shift();
+    if (game.over) break;
+  }
+  ui.sugKeep = false; ui.sugShow = false; ui.showEnemy = false;
+  afterAction({ ok: true });
+  if (!game.over) showSuggest();
+}
 function confirmAttack(army, to) {
   const group = armiesIn(game, army.region, army.side).filter(a => a.moves > 0);
   const foe = defendersAt(game, to, enemyOf(army.side));
@@ -502,6 +529,7 @@ function doAct(fn) {
   const before = serialize(game);
   const res = fn();
   if (res.ok) {
+    if (!ui.sugKeep) { ui.sug = null; ui.sugShow = false; }
     if (res.report) ui.undo = []; // battles can't be taken back
     else { ui.undo.push(before); if (ui.undo.length > 20) ui.undo.shift(); }
     ui.showEnemy = false; ui.replay = false;
@@ -535,7 +563,7 @@ function tapRegion(id) {
 function endSeason() {
   if (pendingEvent(game)) return showEventChoice();
   const left = armiesOf(game, game.side).filter(a => a.moves > 0).length;
-  const go = () => { closeModal(); endTurn(game); ui.armyId = null; ui.region = null; ui.undo = []; ui.showEnemy = true; ui.replay = false; save(); render(); showSeasonReport(); };
+  const go = () => { closeModal(); ui.sug = null; ui.sugShow = false; endTurn(game); ui.armyId = null; ui.region = null; ui.undo = []; ui.showEnemy = true; ui.replay = false; save(); render(); showSeasonReport(); };
   const B = budget(game, game.side);
   const open = dangers(game, game.side).filter(d => !d.def);
   if (open.length && !ui.confirmEnd) {
@@ -580,6 +608,11 @@ function onClick(e) {
     case 'guide-jump': { const t = document.getElementById(`g-${el.dataset.sec}`); if (t) t.scrollIntoView(); return; }
     case 'check-update': return checkUpdate();
     case 'update-now': return updateNow();
+    case 'suggest': return showSuggest();
+    case 'sug-do': return doSuggested([ui.sug[+el.dataset.i]]);
+    case 'sug-all': return doSuggested(ui.sug.filter(s => s.steps.length));
+    case 'sug-map': closeModal(); ui.sugShow = true; ui.tab = 'map'; return render();
+    case 'sug-hide': ui.sugShow = false; return render();
     case 'next-army': {
       const ready = readyArmies(); if (!ready.length) return;
       const i = ready.findIndex(a => a.id === ui.armyId);
