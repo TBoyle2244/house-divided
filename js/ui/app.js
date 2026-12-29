@@ -15,6 +15,8 @@ import { VERSION } from '../version.js';
 import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
 import { suggest, doSuggestion } from '../engine/suggest.js';
+import { createSound } from '../sound/kit.js';
+import { SONGS, FX } from '../sound/sounds.js';
 import { goals, budget, willDrift, actionList, seasonPlan, warSummary, generalAdvice, TRAIT_USE, dangers } from '../engine/advice.js';
 
 const KEY = 'house-divided-save';
@@ -23,6 +25,19 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const money = n => `$${Math.round(n)}M`;
 
 let game = null;
+let sound = { on: { music: true, fx: true }, music() {}, sfx() {}, toggle() {} }; // the real one starts in boot()
+// Camp music on the start screen; quiet and marching tunes in turn during the war; the ending depends on who won.
+function playMusic() {
+  if (!game) return sound.music('camp');
+  if (!game.over) return sound.music(game.side === 'USA' ? ['camp', 'field', 'letters', 'doodle'] : ['letters', 'field', 'camp']);
+  sound.music(game.over.winner !== game.side ? ['taps', 'letters'] : game.side === 'USA' ? ['hymn', 'camp'] : ['field', 'camp']);
+}
+// A battle, then a bugle call for how it went for you
+function battleSound(r) {
+  sound.sfx('battle', Math.min(1, (r.aMen + r.dMen) / 200));
+  setTimeout(() => sound.sfx(r.winner === game?.side ? 'victory' : 'defeat'), 3300);
+}
+const soundButtons = () => `<div class="seg">${[['music', 'Music'], ['fx', 'Sound effects']].map(([k, l]) => `<button class="${sound.on[k] ? 'on' : ''}" data-act="sound" data-which="${k}" aria-pressed="${sound.on[k]}">${l} ${sound.on[k] ? 'on' : 'off'}</button>`).join('')}</div>`;
 const vis = () => (game.fog === false ? null : visibleSet(game, game.side));
 const seen = (a, V = vis()) => !V || a.side === game.side || V.has(a.region);
 const ui = { startYear: 1861, startFog: true, tab: 'map', region: null, armyId: null, startSide: 'USA', startDiff: 'normal', guideFrom: null, undo: [], showEnemy: false, replay: false };
@@ -143,6 +158,7 @@ function startScreen() {
     <h3>Or play a short mission</h3>
     <div class="missions">${Object.entries(MISSIONS).map(([id, m]) => `<button class="mission ${m.side}" data-act="mission" data-id="${id}"><b>${m.title}</b><small>${m.side === 'USA' ? 'Union' : 'Confederacy'} · ${m.end - SCENARIOS[m.start].turn + 1} seasons</small><small>${esc(m.blurb)}</small></button>`).join('')}</div>
     <div class="start-help"><button data-act="guide-open" data-sec="quick">How to play</button><button data-act="guide-open" data-sec="faq">Questions (FAQ)</button><button data-act="achievements">Achievements ${achieved().length} of ${ACHIEVEMENTS.length}</button></div>
+    ${soundButtons()}
     <p class="muted">Version ${VERSION} <button class="small" data-act="check-update">Check for updates</button></p>
     <p class="muted" id="update-msg"></p>
   </div>`;
@@ -408,6 +424,7 @@ function battleHTML(r) {
 function showEventChoice() {
   const e = pendingEvent(game);
   if (!e) return false;
+  sound.sfx('telegraph');
   const adv = (e.advisors || []).map(a => `<div class="advisor"><b>${esc(a.who)}</b> <span class="muted">(for "${esc(e.options[a.backs].label)}")</span><div>${esc(a.says)}</div></div>`).join('');
   modal(`<div class="news"><div class="date">${e.date}</div><h2>${e.title}</h2><p>${e.text}</p></div>
     ${adv ? `<h3>Your advisors disagree</h3>${adv}` : ''}
@@ -422,6 +439,8 @@ function showSeasonReport() {
   const mine = game.side;
   const news = (game.news || []).filter(n => !n.side || n.side === mine);
   const fights = game.aiReports || [];
+  sound.sfx('season');
+  if (fights.length) setTimeout(() => sound.sfx('cannon'), 900);
   modal(`${paperHTML()}
     ${fights.length ? `<h3>The enemy moved</h3>${fights.map(battleHTML).join('')}` : ''}
     ${news.map(n => `<div class="news">${n.date ? `<div class="date">${n.date}</div>` : ''}<b>${esc(n.title)}</b><div>${esc(n.text)}</div></div>`).join('')}
@@ -525,7 +544,7 @@ function confirmAttack(army, to) {
 }
 
 // ---------- Actions ----------
-function doAct(fn) {
+function doAct(fn, what = 'order') {
   const before = serialize(game);
   const res = fn();
   if (res.ok) {
@@ -534,10 +553,11 @@ function doAct(fn) {
     else { ui.undo.push(before); if (ui.undo.length > 20) ui.undo.shift(); }
     ui.showEnemy = false; ui.replay = false;
   }
-  return afterAction(res);
+  return afterAction(res, what);
 }
-function afterAction(res) {
+function afterAction(res, what = 'march') {
   if (!res.ok) { toast(res.error); return; }
+  if (res.report) battleSound(res.report); else sound.sfx(what);
   if (res.msg) toast(res.msg);
   else if (!game.over && budget(game, game.side).next < 0) toast('Careful: next season you can\'t pay your soldiers. See the Plan tab.');
   checkVictory(game);
@@ -552,8 +572,8 @@ function tapRegion(id) {
   if (army && targets[id]) {
     if (targets[id].kind === 'attack') return confirmAttack(army, id);
     ui.region = id;
-    if (targets[id].kind === 'rail') return doAct(() => railMove(game, army.id, id));
-    return doAct(() => moveArmy(game, army.id, id));
+    if (targets[id].kind === 'rail') return doAct(() => railMove(game, army.id, id), 'train');
+    return doAct(() => moveArmy(game, army.id, id), 'march');
   }
   ui.region = id;
   const mine = armiesIn(game, id, game.side);
@@ -588,8 +608,10 @@ function onClick(e) {
   const el = e.target.closest('[data-act],[data-region]');
   if (!el) return;
   const act = el.dataset.act;
+  sound.sfx({ tab: 'page', 'guide-open': 'page', 'guide-close': 'page', 'pick-army': 'pick', 'next-army': 'pick' }[act] || 'tap');
   if (!act && el.dataset.region && game) return tapRegion(el.dataset.region);
   switch (act) {
+    case 'sound': sound.toggle(el.dataset.which); if (el.dataset.which === 'fx') sound.sfx('pick'); el.parentElement.outerHTML = soundButtons(); return;
     case 'pick-side': ui.startSide = el.dataset.side; return render();
     case 'pick-diff': ui.startDiff = el.dataset.diff; return render();
     case 'score': return modal(`${scoreHTML()}<p class="muted">Green: better for your side than history. Red: worse.</p><div class="actions"><button class="primary" data-act="close">Close</button></div>`);
@@ -601,6 +623,7 @@ function onClick(e) {
       <button data-act="welcome-again">Show the welcome tips again</button>
       <button data-act="score">You vs. history</button>
       <button data-act="achievements">Achievements</button>
+      ${soundButtons()}
       <button data-act="quit">Save and go to the main menu</button></div>
       <p class="muted">Your game is saved after every move.</p>
       <div class="actions"><button class="primary" data-act="close">Back to the game</button></div>`);
@@ -639,8 +662,8 @@ function onClick(e) {
     case 'pick-army': { const a = armyById(game, +el.dataset.id); if (a && a.side === game.side) { ui.armyId = a.id; ui.region = a.region; render(); } return; }
     case 'goto': ui.tab = 'map'; tapRegion(el.dataset.region); return;
     case 'attack': { closeModal(); const a = armyById(game, ui.armyId); if (a) doAct(() => moveArmy(game, a.id, el.dataset.to, { plan: el.dataset.plan })); return; }
-    case 'recruit': return doAct(() => { const r = recruit(game, game.side, +el.dataset.id); if (r.ok) ui.tutRecruited = true; return r; });
-    case 'raise': return doAct(() => raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value));
+    case 'recruit': return doAct(() => { const r = recruit(game, game.side, +el.dataset.id); if (r.ok) ui.tutRecruited = true; return r; }, 'recruit');
+    case 'raise': return doAct(() => raiseArmy(game, game.side, $('#raise-region').value, $('#raise-gen').value), 'recruit');
     case 'second': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return doAct(() => appointSecond(game, game.side, +sel.value, el.dataset.gen)); }
     case 'unsecond': return doAct(() => appointSecond(game, game.side, +el.dataset.id, null));
     case 'assign': { const sel = document.querySelector(`select.assign[data-gen="${el.dataset.gen}"]`); return doAct(() => changeGeneral(game, game.side, +sel.value, el.dataset.gen)); }
@@ -656,6 +679,7 @@ function onClick(e) {
 
 export function render() {
   const app = $('#app');
+  playMusic();
   if (ui.tab === 'guide') { app.innerHTML = guideHTML(); window.scrollTo(0, 0); return; }
   if (!game) { app.innerHTML = startScreen(); return; }
   const tabs = [['plan', 'Plan'], ['map', 'Map'], ['armies', 'Armies'], ['gov', 'Government'], ['log', 'Diary']];
@@ -667,6 +691,7 @@ export function render() {
 }
 
 export function boot() {
+  sound = createSound({ key: 'house-divided', songs: SONGS, fx: FX });
   document.addEventListener('click', onClick);
   render();
 }
