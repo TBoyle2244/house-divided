@@ -1,7 +1,8 @@
 import { REGIONS, EDGES, RAILS } from '../data/regions.js';
+import { MAP_W, MAP_H, LAND, BORDERS, WEST_VIRGINIA, WEST_VIRGINIA_FROM, STATE_NAMES } from '../data/basemap.js';
 
 const SHORT = {
-  PHL: 'Penn.', OHI: 'Ohio', CAI: 'Illinois', MO: 'Missouri', KY: 'Kentucky', WVA: 'W. Va.', MD: 'Maryland', WAS: 'Washington',
+  PHL: 'Penn.', OHI: 'Ohio', CAI: 'Cairo', MO: 'Missouri', KY: 'Kentucky', WVA: 'W. Va.', MD: 'Maryland', WAS: 'Washington',
   PEN: 'Ft. Monroe', SHN: 'Valley', NVA: 'N. Va.', FRE: "F'burg", RIC: 'Richmond', CAR: 'Carolinas', CHS: 'Charleston',
   SAV: 'Savannah', ETN: 'E. Tenn.', NSH: 'Nashville', CHA: "Chat'ga", ATL: 'Atlanta', MEM: 'Memphis', COR: 'Corinth',
   ARK: 'Arkansas', VIC: 'Vicksburg', MOB: 'Mobile', NOL: 'N. Orleans',
@@ -18,12 +19,19 @@ export function chipSVG(id, side, count, men, both, done = false) {
   return `<g class="chip ${side}${done ? ' done' : ''}" data-region="${id}"><rect x="${x}" y="${y}" width="30" height="13" rx="2"/><text x="${x + 15}" y="${y + 10}">${count > 1 ? count + '×' : ''}${Math.round(men)}k</text></g>`;
 }
 
+// Sea, land, state borders and names, under everything else.
+function baseSVG(turn) {
+  const wv = turn >= WEST_VIRGINIA_FROM;
+  const names = STATE_NAMES.map(([n, x, y, size]) => `<text x="${x}" y="${y}"${size ? ` style="font-size:${size}px"` : ''}>${n}</text>`).join('');
+  return `<g class="base" aria-hidden="true"><rect class="sea" width="${MAP_W}" height="${MAP_H}"/><path class="shore" d="${LAND}"/><path class="land" d="${LAND}"/><path class="border" d="${BORDERS}${wv ? WEST_VIRGINIA : ''}"/><g class="st">${names}</g><g class="sea-t"><text x="338" y="262">Atlantic</text><text x="338" y="273">Ocean</text><text x="152" y="384">Gulf of Mexico</text></g></g>`;
+}
+
 // targets: { regionId: { kind, chance } } for the selected army's possible moves.
 export function mapSVG(state, { selected = null, from = null, targets = {}, arrows = [], replay = false, visible = null } = {}) {
   const sees = (side, id) => !visible || side === state.side || visible.has(id);
-  const out = ['<svg class="map" viewBox="0 0 380 410" role="img" aria-label="War map">'];
+  const out = [`<svg class="map" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="War map">`];
   out.push('<defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="rgba(80,64,48,.18)"/><line x1="0" y1="0" x2="0" y2="4" stroke="rgba(60,45,30,.45)" stroke-width="1.5"/></pattern><marker id="ah-USA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1f3a75"/></marker><marker id="ah-SUG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#b8862b"/></marker><marker id="ah-CSA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9b2d20"/></marker></defs>');
-  out.push('<text x="372" y="404" font-size="9" text-anchor="end" fill="#6d5c49">Atlantic Ocean →</text><text x="120" y="404" font-size="9" fill="#6d5c49">Gulf of Mexico</text>');
+  out.push(baseSVG(state.turn || 0));
   for (const [a, b] of EDGES) {
     const A = REGIONS[a], B = REGIONS[b];
     const go = from && ((a === from && targets[b]) || (b === from && targets[a]));

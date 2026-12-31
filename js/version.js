@@ -1,6 +1,7 @@
 // Bump VERSION with every release, set the same number in version.json, and add a line at the top of CHANGELOG.
-export const VERSION = '0.15.5';
+export const VERSION = '0.16.0';
 export const CHANGELOG = [
+  { v: '0.16.0', date: '2026-12-31', text: 'The war map now sits on a real map: coastline, state borders and state names of the 1860s, with every city in its true place. West Virginia splits from Virginia in summer 1863, as it really did.' },
   { v: '0.15.5', date: '2026-12-30', text: 'When your war ends, watch it played back on the map: armies march, regions change color and battles are marked, season by season, for Union or Confederacy.' },
   { v: '0.15.4', date: '2026-12-29', text: 'New Union decision in winter 1863–64: pay your veterans a bounty and send them home on leave, or let them go and watch your best armies shrink and lose a rank.' },
   { v: '0.15.3', date: '2026-12-29', text: 'Music and sound effects switches are now easy to reach at the top of the screen, and the war sounds fuller, with distant guns, news by telegraph, lighter skirmishes and a proper call when the war ends.' },

@@ -52,19 +52,25 @@ button.small { padding: 5px 9px; font-size: 13px; }
 /* Map */
 .mapwrap { position: relative; background: #e9dcbd; border-bottom: 1px solid var(--line); }
 svg.map { width: 100%; height: auto; display: block; touch-action: manipulation; }
-.map .edge { stroke: #a8916a; stroke-width: 1.5; }
+.map .base { pointer-events: none; }
+.map .sea { fill: #b4c8cb; } .map .shore { fill: none; stroke: #9db7bc; stroke-width: 5; stroke-linejoin: round; }
+.map .land { fill: #ecdfc1; stroke: #7d6a50; stroke-width: .7; stroke-linejoin: round; }
+.map .border { fill: none; stroke: #7d6645; stroke-width: 1; stroke-dasharray: 5 1.5 1 1.5; }
+.map .st text { font: 9px 'Oswald', sans-serif; letter-spacing: 1.2px; fill: #8a744f; text-anchor: middle; }
+.map .sea-t text { font: italic 9px Georgia, serif; fill: #56737b; text-anchor: middle; }
+.map .edge { stroke: #8f7347; stroke-width: 1.7; }
 .map .edge.go { stroke: var(--gold); stroke-width: 3; }
 .map .node { stroke: var(--ink); stroke-width: 1; }
 .map .node.USA { fill: var(--usa-l); } .map .node.CSA { fill: var(--csa-l); }
 .map .node.sel { stroke: var(--red); stroke-width: 3; }
 .map .node.target { stroke: var(--gold); stroke-width: 3; }
 .map .key { fill: none; stroke: var(--gold); stroke-width: 2; stroke-dasharray: 3 2; }
-.map .lbl { font: 9px 'Oswald', sans-serif; fill: var(--ink); text-anchor: middle; pointer-events: none; }
+.map .lbl { font: 9px 'Oswald', sans-serif; fill: var(--ink); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #ecdfc1; stroke-width: 2.6px; stroke-linejoin: round; }
 .map .chip rect { stroke: #000; stroke-width: .6; }
 .map .chip text { font: bold 9px 'Oswald', sans-serif; fill: #fff; text-anchor: middle; pointer-events: none; }
 .map .chip.USA rect { fill: var(--usa); } .map .chip.CSA rect { fill: var(--csa-d); }
 .map .chip.done rect { opacity: .55; }
-.map .odds { font: bold 10px 'Oswald', sans-serif; fill: var(--red); text-anchor: middle; pointer-events: none; }
+.map .odds { font: bold 10px 'Oswald', sans-serif; fill: var(--red); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #ecdfc1; stroke-width: 2.6px; }
 .legend { font-size: 12px; padding: 4px 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--ink); vertical-align: -1px; }
 
@@ -187,7 +193,7 @@ table.score tr.bad td:nth-child(2) { color: var(--red); font-weight: 600; }
 .pb-map { flex: 1 1 0; min-height: 180px; }
 .pb-map svg.map { height: 100%; }
 .pb-map .node { transition: fill .5s; }
-.pb-battle { font-size: 17px; fill: var(--red); text-anchor: middle; pointer-events: none; }
+.pb-battle { font-size: 17px; fill: var(--red); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #ecdfc1; stroke-width: 2.6px; }
 .pb-news { height: 4.6em; flex: none; overflow: auto; padding: 6px 12px; font-size: 14px; line-height: 1.35; }
 .pb progress { flex: none; width: calc(100% - 24px); margin: 0 12px; height: 8px; accent-color: var(--gold); }
 .pb-ctl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 12px 12px; }
