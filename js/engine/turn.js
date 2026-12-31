@@ -9,6 +9,7 @@ import { aiTurn } from './ai.js';
 import { suppliedSet } from './supply.js';
 import { POLICIES } from './actions.js';
 import { rand } from './rng.js';
+import { record } from './replay.js';
 
 // Money a side earns each season, before upkeep.
 export function income(state, side) {
@@ -99,6 +100,7 @@ export function beginTurn(state) {
   }
   state.later = (state.later || []).filter(l => l.turn > state.turn);
   checkRecognition(state);
+  record(state, 0, state.aiReports);
 }
 
 // An option's effects, plus its real action if it has one (see act in data/events.js).
@@ -231,6 +233,7 @@ export function endTurn(state) {
   if (state.pending.length) return state;
   const ai = SIDES.find(s => isAI(state, s));
   const before = state.reports.length;
+  record(state, 1, state.reports);
   state.moves = [];
   aiTurn(state, ai);
   state.enemyMoves = state.moves;

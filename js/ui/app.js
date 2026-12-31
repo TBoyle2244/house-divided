@@ -13,6 +13,8 @@ import { visibleSet } from '../engine/vision.js';
 import { serialize, deserialize } from '../engine/save.js';
 import { mapSVG, shortName } from './map.js';
 import { guideHTML } from './guide.js';
+import { openPlayback } from './playback.js';
+import { playback } from '../engine/replay.js';
 import { VERSION } from '../version.js';
 import { SCENARIOS, MISSIONS } from '../data/scenarios.js';
 import { scorecard, ACHIEVEMENTS, earnedAchievements } from '../engine/score.js';
@@ -540,6 +542,7 @@ function showGameOver() {
   if (fresh.length) queue.later('medal', Math.max(300, ui.callAt + 2000 - Date.now()));
   modal(`<h2>${won ? 'Victory' : 'Defeat'}: ${SIDE_NAME[o.winner]} wins</h2><p>${esc(o.why)}</p>
     <p class="muted">${seasonName(o.turn)}. Union will ${Math.round(game.sides.USA.will)}, Confederate will ${Math.round(game.sides.CSA.will)}. Union held ${keysHeld(game, 'USA').length} of 7 key objectives.</p>
+    ${playback(game) ? '<button class="primary watch" data-act="watch">▶ Watch your war march</button>' : '<p class="muted">No marching replay for this war: it was saved before the game kept a record of the marches.</p>'}
     ${whyHTML()}
     ${scoreHTML()}
     <h3>Achievements this war</h3>
@@ -714,6 +717,7 @@ function onClick(e) {
     case 'end-confirm': closeModal(); ui.confirmEnd = true; endSeason(); ui.confirmEnd = false; return;
     case 'close': closeModal(); if (game && pendingEvent(game)) showEventChoice(); return;
     case 'gameover': return showGameOver();
+    case 'watch': return openPlayback(game);
     case 'choose': { const r = chooseEvent(game, +el.dataset.i); if (!r.ok) return toast(r.error); save(); closeModal(); render(); return showSeasonReport(true); }
     case 'pick-army': { const a = armyById(game, +el.dataset.id); if (a && a.side === game.side) { ui.armyId = a.id; ui.region = a.region; render(); } return; }
     case 'goto': ui.tab = 'map'; tapRegion(el.dataset.region); return;

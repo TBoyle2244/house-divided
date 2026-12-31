@@ -8,6 +8,16 @@ const SHORT = {
 };
 export const shortName = id => SHORT[id] || REGIONS[id].name;
 
+// Where a side's chip sits on a region; the two sides stand apart when both are there.
+export function chipXY(id, side, both) {
+  const R = REGIONS[id], i = side === 'CSA' ? 1 : 0;
+  return [R.x - 15 + (both ? (i ? 9 : -9) : 0), R.y - 7 - (both ? (i ? -2 : 4) : 0)];
+}
+export function chipSVG(id, side, count, men, both, done = false) {
+  const [x, y] = chipXY(id, side, both);
+  return `<g class="chip ${side}${done ? ' done' : ''}" data-region="${id}"><rect x="${x}" y="${y}" width="30" height="13" rx="2"/><text x="${x + 15}" y="${y + 10}">${count > 1 ? count + '×' : ''}${Math.round(men)}k</text></g>`;
+}
+
 // targets: { regionId: { kind, chance } } for the selected army's possible moves.
 export function mapSVG(state, { selected = null, from = null, targets = {}, arrows = [], replay = false, visible = null } = {}) {
   const sees = (side, id) => !visible || side === state.side || visible.has(id);
@@ -40,16 +50,13 @@ export function mapSVG(state, { selected = null, from = null, targets = {}, arro
   }
   // Army chips: one per side per region, total men.
   for (const id of Object.keys(REGIONS)) {
-    const R = REGIONS[id];
     const here = state.armies.filter(a => a.region === id && sees(a.side, id));
     const sides = ['USA', 'CSA'].filter(s => here.some(a => a.side === s));
-    sides.forEach((s, i) => {
+    for (const s of sides) {
       const list = here.filter(a => a.side === s);
-      const men = Math.round(list.reduce((t, a) => t + a.men, 0));
       const done = s === state.side && list.every(a => a.moves <= 0);
-      const x = R.x - 15 + (sides.length > 1 ? (i ? 9 : -9) : 0), y = R.y - 7 - (sides.length > 1 ? (i ? -2 : 4) : 0);
-      out.push(`<g class="chip ${s}${done ? ' done' : ''}" data-region="${id}"><rect x="${x}" y="${y}" width="30" height="13" rx="2"/><text x="${x + 15}" y="${y + 10}">${list.length > 1 ? list.length + '×' : ''}${men}k</text></g>`);
-    });
+      out.push(chipSVG(id, s, list.length, list.reduce((t, a) => t + a.men, 0), sides.length > 1, done));
+    }
   }
   // The enemy's moves last season, as arrows (dashed = by rail).
   arrows.forEach((m, i) => {

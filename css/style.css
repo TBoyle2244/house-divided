@@ -176,6 +176,34 @@ table.score tr.bad td:nth-child(2) { color: var(--red); font-weight: 600; }
 .ach { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line); opacity: .6; }
 .ach.got { opacity: 1; } .ach.new { background: #f6ecc9; }
 .ach .medal { font-size: 20px; color: var(--gold); line-height: 1; }
+/* The war played back, over the end screen */
+.watch { width: 100%; padding: 12px; font-size: 17px; margin-bottom: 4px; }
+.playback { position: fixed; inset: 0; z-index: 25; background: var(--ink); display: flex; justify-content: center; }
+.pb { background: var(--paper); width: 100%; max-width: 640px; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--safe-b); overflow: auto; }
+.pb-head { padding: 8px 12px; border-bottom: 3px double var(--ink); }
+.pb-season { font: 28px/1.15 'Oswald', 'Arial Narrow', sans-serif; }
+.pb-who, .pb-note { font-size: 13px; color: var(--muted); }
+.pb-note { padding: 4px 12px; background: #f6ecc9; }
+.pb-map { flex: 1 1 0; min-height: 180px; }
+.pb-map svg.map { height: 100%; }
+.pb-map .node { transition: fill .5s; }
+.pb-battle { font-size: 17px; fill: var(--red); text-anchor: middle; pointer-events: none; }
+.pb-news { height: 4.6em; flex: none; overflow: auto; padding: 6px 12px; font-size: 14px; line-height: 1.35; }
+.pb progress { flex: none; width: calc(100% - 24px); margin: 0 12px; height: 8px; accent-color: var(--gold); }
+.pb-ctl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 12px 12px; }
+.pb-ctl button { padding: 12px 2px; }
+@media (prefers-reduced-motion: reduce) { .pb-map .node { transition: none; } }
+/* A phone on its side: the map takes the full height, with everything else beside it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pb { display: grid; grid-template-columns: 1fr 270px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; max-width: none; overflow: hidden; }
+  .pb-map { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
+  .pb-head { grid-area: 1 / 2; }
+  .pb-note { grid-area: 2 / 2; }
+  .pb-news { grid-area: 3 / 2; height: auto; }
+  .pb progress { grid-area: 4 / 2; }
+  .pb-ctl { grid-area: 5 / 2; grid-template-columns: 1fr 1fr; }
+}
+
 /* What to do next, above the map */
 .orders { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #f6ecc9; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
 .orders .small { white-space: nowrap; }
