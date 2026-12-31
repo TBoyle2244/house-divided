@@ -3,7 +3,7 @@
 A Civil War strategy game (war room style) played in mobile Safari. Static site: vanilla JS ES modules, no build step, no dependencies. Served by GitHub Pages from `main` (root).
 
 ## Layout
-- `js/data/`: regions and map links (`regions.js`), real generals and starting armies (`generals.js`), real events by season (`events.js`)
+- `js/data/`: regions and map links (`regions.js`), real generals and starting armies (`generals.js`), real events by season (`events.js`), the land behind the map (`basemap.js`, made by `tools/basemap.mjs`)
 - `js/engine/`: all game rules, no DOM, testable in Node. `rules.js` holds every number. Turn flow in `turn.js` (`createGame`, `endTurn`), player actions in `actions.js`, battles in `battle.js`, computer opponent in `ai.js`.
 - `js/ui/`: phone screens (`app.js`), map (`map.js`), How to Play guide (`guide.js`)
 - `tests/`: `npm test`. `balance.test.js` runs computer-vs-computer wars.

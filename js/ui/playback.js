@@ -62,7 +62,7 @@ export function openPlayback(state) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const time = march && !still && moving ? MARCH : 0;
     const map = $('.pb-map');
-    map.innerHTML = mapSVG({ side: state.side, owner: march && prev ? prev.owner : f.owner, armies: [] }, { arrows: march ? f.battles : [] });
+    map.innerHTML = mapSVG({ side: state.side, turn: f.season, owner: march && prev ? prev.owner : f.owner, armies: [] }, { arrows: march ? f.battles : [] });
     const svg = map.querySelector('svg');
     for (const to of new Set(march ? f.battles.map(b => b.to) : [])) svg.insertAdjacentHTML('beforeend', `<text class="pb-battle" x="${REGIONS[to].x}" y="${REGIONS[to].y - 14}">⚔</text>`);
     const walk = groups(f.armies, a => was.get(a.id) || a.region);
